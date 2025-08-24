@@ -31,5 +31,5 @@ A SaaS platform for job postings, applications, and client management – built 
 
 ### 1️⃣ Clone Repo
 ```bash
-git clone https://github.com/yourusername/job-saas-platform.git
+git clone https://github.com/dhruvdarji2408/job-saas-platform.git
 cd job-saas-platform
