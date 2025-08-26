@@ -27,7 +27,7 @@ A SaaS platform for job postings, applications, and client management – built 
 - **Emailing:** Nodemailer
 - **Hosting:** Vercel
 
-## 🚀 Getting Started
+## 🚀 Getting Started - 24th Aug
 
 ### 1️⃣ Clone Repo
 ```bash
