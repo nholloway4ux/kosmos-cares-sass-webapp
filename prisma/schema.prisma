@@ -1,15 +1,87 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-js"
   output   = "../generated/prisma"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model Test {
+  id         BigInt   @id @default(autoincrement())
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model Organization {
+  organization_id   String   @id @default(uuid())
+  organization_name String
+  subdomain         String   @unique
+  company_address   String?
+  contact_person    String?
+  contact_email     String?
+  industry_type     String?
+  created_at        DateTime @default(now())
+  searches          Search[]
+  users             User[]
+}
+
+model User {
+  user_id         String       @id @default(uuid())
+  organization_id String
+  email           String       @unique
+  password_hash   String
+  role            String
+  created_at      DateTime     @default(now())
+  organization    Organization @relation(fields: [organization_id], references: [organization_id], onDelete: Cascade)
+}
+
+model Search {
+  search_id       String        @id @default(uuid())
+  organization_id String
+  role_title      String
+  job_slug        String        @unique
+  full_url        String
+  subscription_id String?
+  status          String?
+  created_at      DateTime      @default(now())
+  job_postings    JobPosting[]
+  organization    Organization  @relation(fields: [organization_id], references: [organization_id], onDelete: Cascade)
+  subscription    Subscription?
+}
+
+model Subscription {
+  subscription_id String   @id @default(uuid())
+  search_id       String   @unique
+  plan_type       String
+  billing_cycle   String
+  price           Decimal
+  start_date      DateTime
+  end_date        DateTime
+  is_active       Boolean  @default(true)
+  search          Search   @relation(fields: [search_id], references: [search_id], onDelete: Cascade)
+}
+
+model JobPosting {
+  posting_id      String        @id @default(uuid())
+  search_id       String
+  job_description String
+  requirements    String?
+  location        String?
+  posted_date     DateTime      @default(now())
+  applications    Application[]
+  search          Search        @relation(fields: [search_id], references: [search_id], onDelete: Cascade)
+}
+
+model Application {
+  application_id  String     @id @default(uuid())
+  posting_id      String
+  candidate_name  String
+  candidate_email String
+  resume_url      String
+  status          String?
+  applied_date    DateTime   @default(now())
+  job_posting     JobPosting @relation(fields: [posting_id], references: [posting_id], onDelete: Cascade)
 }
