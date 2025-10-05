@@ -1,6 +1,9 @@
 "use client";
 import { signIn } from "next-auth/react";
 import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -14,13 +17,31 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen grid place-items-center p-6">
-      <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4 border rounded-xl p-6">
-        <h1 className="text-xl font-semibold">HR Login</h1>
-        <input className="w-full border rounded px-3 py-2" placeholder="Email" onChange={(e)=>setEmail(e.target.value)} />
-        <input className="w-full border rounded px-3 py-2" type="password" placeholder="Password" onChange={(e)=>setPassword(e.target.value)} />
-        <button className="w-full bg-blue-600 text-white rounded py-2">Sign in</button>
-      </form>
+    <div className="min-h-screen flex items-center justify-center bg-muted">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle>HR Login</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={onSubmit} className="space-y-4">
+            <Input
+              type="email"
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <Button type="submit" className="w-full">
+              Sign in
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

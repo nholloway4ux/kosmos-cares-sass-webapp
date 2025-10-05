@@ -1,6 +1,10 @@
 "use client";
 
 import { useState } from "react";
+// Update the import path below if the Input component is located elsewhere
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function SignupPage() {
   const [form, setForm] = useState({ orgName: "", email: "", password: "" });
@@ -22,29 +26,37 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 p-6 border rounded">
-        <h1 className="text-xl font-bold">HR Signup</h1>
-        <input
-          type="text"
-          placeholder="Organization Name"
-          className="w-full border p-2"
-          onChange={(e) => setForm({ ...form, orgName: e.target.value })}
-        />
-        <input
-          type="email"
-          placeholder="Email"
-          className="w-full border p-2"
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          className="w-full border p-2"
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-        />
-        <button className="w-full bg-blue-600 text-white p-2 rounded">Sign Up</button>
-      </form>
+    <div className="flex min-h-screen items-center justify-center bg-muted">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle>HR Signup</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <Input
+              type="text"
+              placeholder="Organization Name"
+              value={form.orgName}
+              onChange={(e) => setForm({ ...form, orgName: e.target.value })}
+            />
+            <Input
+              type="email"
+              placeholder="Email"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+            <Input
+              type="password"
+              placeholder="Password"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+            />
+            <Button type="submit" className="w-full">
+              Sign Up
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

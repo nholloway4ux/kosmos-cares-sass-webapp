@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { prisma } from "@/lib/prisma";
+// Update the import path if '@/lib/prisma' does not exist
+import { prisma } from "../../../lib/prisma";
 import bcrypt from "bcryptjs";
 
 const handler = NextAuth({
