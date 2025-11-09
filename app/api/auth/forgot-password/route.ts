@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
-import { prisma } from "../../../../lib/prisma";
-import { sendResetEmail } from "../../../lib/mailer";
+import { prisma } from "@/lib/prisma";
+import { sendResetEmail } from "@/lib/mailer";
 
 export async function POST(req: Request) {
   try {
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     }
 
     const secret = process.env.NEXTAUTH_SECRET ?? "";
-    const token = jwt.sign({ userId: user.userId }, secret, { expiresIn: "1h" });
+    const token = jwt.sign({ userId: user.organizationId }, secret, { expiresIn: "1h" });
 
     const base = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
     const resetUrl = `${base}/reset-password/${token}`;

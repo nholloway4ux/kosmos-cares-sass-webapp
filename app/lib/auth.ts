@@ -2,6 +2,7 @@ import type { NextAuthOptions, User as NextAuthUser } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
@@ -13,13 +14,13 @@ export const authOptions: NextAuthOptions = {
         if (!credentials?.email || !credentials?.password) return null;
         const user = await prisma.user.findUnique({ where: { email: credentials.email } });
         if (!user) return null;
-        const ok = await bcrypt.compare(credentials.password, user.password_hash);
+        const ok = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!ok) return null;
         return {
-          id: user.user_id,
+          id: user.id,
           email: user.email,
           role: user.role,
-          organizationId: user.organization_id,
+          organizationId: user.organizationId,
         } as unknown as NextAuthUser;
       },
     }),
@@ -43,5 +44,32 @@ export const authOptions: NextAuthOptions = {
     },
   },
   secret: process.env.NEXTAUTH_SECRET,
-  pages: { signIn: "/login" }
+  pages: { signIn: "/login" },
 };
+
+const JWT_SECRET = process.env.JWT_SECRET!;
+
+export interface TokenPayload {
+  userId: string;
+  organizationId: string;
+  email?: string;
+  role?: string;
+  // any other metadata you want in the token
+}
+
+export function generateToken(payload: TokenPayload): string {
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: "24h" });
+}
+
+// provide signToken as an alias for backward compatibility
+export function signToken(payload: TokenPayload): string {
+  return generateToken(payload);
+}
+
+export function verifyToken(token: string): TokenPayload | null {
+  try {
+    return jwt.verify(token, JWT_SECRET) as TokenPayload;
+  } catch {
+    return null;
+  }
+}
