@@ -386,25 +386,28 @@ export default function DashboardHome() {
           )}
 
           {/* Applications Card */}
+          {user.role === "ADMIN" && (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
-                Candidates
+                Team
               </CardTitle>
               <CardDescription>
-                View job applications
+                View/Manage team members
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button className="w-full" variant="outline" disabled>
-                View Applications (Coming Soon)
+              <Link href="/dashboard/team">
+              <Button className="w-full" variant="default">
+                View Team
               </Button>
+              </Link>
             </CardContent>
           </Card>
-
+        )}
           {/* Help & Support */}
           <Card>
             <CardHeader>
@@ -454,12 +457,6 @@ export default function DashboardHome() {
                     <svg className="h-5 w-5 text-green-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
-                    <span>View and manage all applications</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <svg className="h-5 w-5 text-green-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
                     <span>Add or remove team members</span>
                   </div>
                 </>
@@ -471,12 +468,6 @@ export default function DashboardHome() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
                     <span>Create and edit job postings (saved as drafts)</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <svg className="h-5 w-5 text-green-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    <span>View and respond to applications</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <svg className="h-5 w-5 text-yellow-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

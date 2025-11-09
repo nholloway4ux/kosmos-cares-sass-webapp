@@ -11,16 +11,21 @@ export default function JobsPage() {
   useEffect(() => {
     const token = localStorage.getItem("jwt");
     if (!token) { setError("Not authenticated"); return; }
-    fetch("/api/jobs", { headers: { Authorization: `Bearer ${token}` } })
+    fetch("/api/public/jobs", { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json()).then(d => setJobs(d.jobs || [])).catch(()=>setError("Failed to load"));
   }, []);
 
   return (
     <div className="p-4 min-h-screen bg-muted">
       <div className="max-w-4xl mx-auto">
-        <div className="flex justify-between mb-4">
+        <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold">Jobs</h1>
-          <Link href="/dashboard/jobs/new"><Button>Create job</Button></Link>
+          <div className="flex items-center gap-3">
+            <Link href="/dashboard/team">
+              <Button variant="outline">Team</Button>
+            </Link>
+            <Link href="/dashboard/jobs/new"><Button>Create job</Button></Link>
+          </div>
         </div>
 
         {error && <p className="text-red-600">{error}</p>}

@@ -7,12 +7,8 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2025-10-29.clover",
 });
 
-/**
- * NOTE: These values must be Stripe Price IDs (price objects), not Product IDs.
- * If you only have product IDs (prod_...), create price_ objects in Stripe for per-seat pricing.
- */
 const PLAN_PRICES: Record<string, string> = {
-  starter: "price_1SRINS8D49oDQ7sRWCdfxwKl", // <-- replace with price ID if these are product ids
+  starter: "price_1SRINS8D49oDQ7sRWCdfxwKl",
   professional: "price_1SRIO98D49oDQ7sRuoJ9Q3Ql",
   enterprise: "price_1SRIOY8D49oDQ7sRb6QsBjYr",
 };
@@ -54,7 +50,8 @@ export async function POST(req: Request) {
 
     const user = organization.users[0];
 
-    // Create Stripe checkout session with subscription_data.metadata so metadata is attached to the subscription
+    console.log("[subscription/create] Creating checkout for org:", organization.id, "plan:", planId, "seats:", seatCount);
+
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "subscription",
       payment_method_types: ["card"],
@@ -67,7 +64,6 @@ export async function POST(req: Request) {
       success_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/home?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/onboarding/subscription`,
       customer_email: user.email,
-      // Attach metadata on both session and subscription_data to ensure mapping in webhooks
       metadata: {
         organizationId: organization.id,
         planId,
@@ -82,6 +78,7 @@ export async function POST(req: Request) {
       },
     });
 
+    console.log("[subscription/create] Checkout session created:", checkoutSession.id);
     return NextResponse.json({ url: checkoutSession.url });
   } catch (error: any) {
     console.error("Subscription creation error:", error);

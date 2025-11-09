@@ -27,92 +27,85 @@ export async function POST(req: Request) {
 
   console.log("[stripe webhook] event.type:", event.type);
 
-  try {
-    // Helper to update org safely
-    async function updateOrg(orgId: string, status: string | null, periodEnd: Date | null) {
-      try {
-        // map Stripe status to DB enum
-        const mapped =
-          status === "active" ? "ACTIVE" : status === "past_due" ? "EXPIRED" : "FREE";
-        await prisma.organization.update({
-          where: { id: orgId },
-          data: {
-            subscriptionStatus: mapped,
-            subscriptionEndsAt: periodEnd,
-          },
-        });
-        console.log("[stripe] updated org:", orgId, mapped, periodEnd);
-      } catch (dbErr) {
-        console.error("[stripe] prisma update failed for org", orgId, dbErr);
-      }
-    }
+  // helper maps stripe status -> DB enum
+  function mapStatusToDb(status?: string | null) {
+    if (!status) return "FREE";
+    const s = status.toLowerCase();
+    if (s === "active" || s === "trialing") return "ACTIVE";
+    if (s === "past_due" || s === "unpaid" || s === "incomplete") return "EXPIRED";
+    return "FREE";
+  }
 
+  async function safeUpdateOrg(orgId: string, stripeStatus?: string | null, periodEnd?: Date | null) {
+    try {
+      const mapped = mapStatusToDb(stripeStatus);
+      await prisma.organization.update({
+        where: { id: orgId },
+        data: {
+          subscriptionStatus: mapped,
+          subscriptionEndsAt: periodEnd,
+        },
+      });
+      console.log(`[stripe] org ${orgId} set to ${mapped} endsAt=${periodEnd}`);
+    } catch (err) {
+      console.error("[stripe] prisma update failed for org", orgId, err);
+    }
+  }
+
+  try {
     // checkout.session.completed
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
-      console.log("[stripe] checkout.session.completed id:", session.id, "metadata:", session.metadata);
+      console.log("[stripe] checkout.session.completed", session.id, "metadata:", session.metadata);
 
-      const subscriptionId =
-        typeof session.subscription === "string" ? session.subscription : (session.subscription as any)?.id;
-
+      const subscriptionId = typeof session.subscription === "string" ? session.subscription : (session.subscription as any)?.id;
       const orgFromSession = session.metadata?.organizationId;
 
       if (subscriptionId) {
-        // retrieve subscription; if current_period_end missing, get latest invoice
         try {
           const sub = await stripe.subscriptions.retrieve(subscriptionId);
-          const status = (sub.status || "").toLowerCase();
-          let periodEndDate: Date | null = null;
-          if (sub.current_period_end) {
-            periodEndDate = new Date(sub.current_period_end * 1000);
-          } else if (sub.latest_invoice) {
+          const status = sub.status;
+          let periodEnd: Date | null = null;
+          if (sub.current_period_end) periodEnd = new Date(sub.current_period_end * 1000);
+          else if (sub.latest_invoice) {
             try {
               const inv = await stripe.invoices.retrieve(typeof sub.latest_invoice === "string" ? sub.latest_invoice : (sub.latest_invoice as any).id);
-              if (inv && inv.period_end) periodEndDate = new Date(inv.period_end * 1000);
+              if (inv && inv.period_end) periodEnd = new Date(inv.period_end * 1000);
             } catch (ie) {
-              console.warn("[stripe] failed to fetch invoice for period_end fallback", ie);
+              console.warn("[stripe] invoice retrieve fallback failed", ie);
             }
           }
-
           const orgId = sub.metadata?.organizationId || orgFromSession;
-          if (orgId) {
-            await updateOrg(orgId, status, periodEndDate);
-          } else {
-            console.warn("[stripe] checkout.session.completed: no organizationId metadata on subscription/session");
-          }
+          if (orgId) await safeUpdateOrg(orgId, status, periodEnd);
+          else console.warn("[stripe] checkout.session.completed: no organizationId metadata found");
         } catch (subErr) {
           console.error("[stripe] failed to retrieve subscription", subscriptionId, subErr);
         }
       } else if (orgFromSession) {
-        // fallback: mark active for 30 days when subscription id not available
-        await updateOrg(orgFromSession, "active", new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
+        // fallback: mark active for 30 days
+        await safeUpdateOrg(orgFromSession, "active", new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
       } else {
-        console.warn("[stripe] checkout.session.completed: no subscription id and no org metadata");
+        console.warn("[stripe] no subscription id and no org metadata on session");
       }
     }
 
     // invoice.payment_succeeded
     if (event.type === "invoice.payment_succeeded") {
       const invoice = event.data.object as Stripe.Invoice;
-      console.log("[stripe] invoice.payment_succeeded id:", invoice.id);
-
+      console.log("[stripe] invoice.payment_succeeded:", invoice.id);
       const subscriptionId = typeof invoice.subscription === "string" ? invoice.subscription : (invoice.subscription as any)?.id;
       if (subscriptionId) {
         try {
           const sub = await stripe.subscriptions.retrieve(subscriptionId);
-          const status = (sub.status || "").toLowerCase();
-          let periodEndDate: Date | null = null;
-          if (sub.current_period_end) periodEndDate = new Date(sub.current_period_end * 1000);
-          else if (invoice.period_end) periodEndDate = new Date(invoice.period_end * 1000);
-
+          const status = sub.status;
+          let periodEnd: Date | null = null;
+          if (sub.current_period_end) periodEnd = new Date(sub.current_period_end * 1000);
+          else if (invoice.period_end) periodEnd = new Date(invoice.period_end * 1000);
           const orgId = sub.metadata?.organizationId || invoice.metadata?.organizationId;
-          if (orgId) {
-            await updateOrg(orgId, status, periodEndDate);
-          } else {
-            console.warn("[stripe] invoice.payment_succeeded: no organizationId metadata found");
-          }
-        } catch (subErr) {
-          console.error("[stripe] failed to retrieve subscription for invoice", subscriptionId, subErr);
+          if (orgId) await safeUpdateOrg(orgId, status, periodEnd);
+          else console.warn("[stripe] invoice.payment_succeeded: no org metadata");
+        } catch (err) {
+          console.error("[stripe] failed to handle invoice.payment_succeeded for subscription", subscriptionId, err);
         }
       }
     }
@@ -121,26 +114,25 @@ export async function POST(req: Request) {
     if (event.type === "customer.subscription.created" || event.type === "customer.subscription.updated") {
       const subscription = event.data.object as Stripe.Subscription;
       const orgId = subscription.metadata?.organizationId;
-      const status = (subscription.status || "").toLowerCase();
-      let periodEndDate: Date | null = null;
-      if (subscription.current_period_end) periodEndDate = new Date(subscription.current_period_end * 1000);
+      const status = subscription.status;
+      let periodEnd: Date | null = null;
+      if (subscription.current_period_end) periodEnd = new Date(subscription.current_period_end * 1000);
       if (orgId) {
-        await updateOrg(orgId, status, periodEndDate);
+        await safeUpdateOrg(orgId, status, periodEnd);
       } else {
         console.warn("[stripe] subscription event with no organizationId metadata");
       }
     }
 
-    // subscription.deleted
+    // subscription deleted
     if (event.type === "customer.subscription.deleted") {
       const subscription = event.data.object as Stripe.Subscription;
       const orgId = subscription.metadata?.organizationId;
-      if (orgId) {
-        await updateOrg(orgId, "free", null);
-      }
+      if (orgId) await safeUpdateOrg(orgId, "free", null);
     }
   } catch (err) {
-    console.error("Error handling webhook event:", err);
+    console.error("Error processing webhook:", err);
+    // return success so Stripe doesn't keep retrying excessively (but you can return non-2xx if desired)
     return NextResponse.json({ received: true });
   }
 

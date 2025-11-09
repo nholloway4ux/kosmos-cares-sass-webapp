@@ -3,8 +3,12 @@ import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 
 export async function middleware(request: NextRequest) {
-  // first attempt NextAuth's token (this is the recommended auth method)
-  const token = await getToken({ req: request });
+  // Try to get a raw NextAuth JWT (raw: true returns the signed token string if available)
+  // Fallback will be to our httpOnly "jwt" cookie set on login.
+  const rawNextAuthToken = await getToken({ req: request, raw: true });
+
+  // If not present, still attempt to read the token object (non-raw) for any future uses
+  const tokenObj = await getToken({ req: request });
 
   // If not a NextAuth token, check for a 'jwt' cookie fallback (dev/testing)
   let hasJwtCookie = false;
@@ -16,13 +20,12 @@ export async function middleware(request: NextRequest) {
       jwtCookieValue = cookie.value;
     }
   } catch (e) {
-    // ignore cookie read errors
     hasJwtCookie = false;
   }
 
   // Protect all dashboard routes
   if (request.nextUrl.pathname.startsWith("/dashboard")) {
-    if (!token && !hasJwtCookie) {
+    if (!rawNextAuthToken && !tokenObj && !hasJwtCookie) {
       // no next-auth token and no jwt cookie => redirect to login
       return NextResponse.redirect(new URL("/login", request.url));
     }
@@ -32,8 +35,21 @@ export async function middleware(request: NextRequest) {
       return NextResponse.next();
     }
 
-    // Check subscription status
-    const authHeaderValue = token ? String(token) : jwtCookieValue;
+    // Choose auth header value:
+    // Prefer raw NextAuth token string, otherwise use jwt cookie
+    const authHeaderValue = rawNextAuthToken ?? jwtCookieValue ?? undefined;
+
+    // Debug info (short, non-secret): log whether we used NextAuth or cookie and token length
+    try {
+      const source = rawNextAuthToken ? "nextauth-raw" : hasJwtCookie ? "jwt-cookie" : "token-object";
+      const len = authHeaderValue ? String(authHeaderValue).length : 0;
+      console.log(`[middleware] auth source=${source} tokenLength=${len} path=${request.nextUrl.pathname}`);
+    } catch {}
+
+    if (!authHeaderValue) {
+      // If no usable token string, redirect to login
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
 
     try {
       const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/subscription/status`, {
@@ -41,6 +57,11 @@ export async function middleware(request: NextRequest) {
           Authorization: `Bearer ${authHeaderValue}`,
         },
       });
+
+      // If subscription/status returns 401, let user be redirected to login
+      if (response.status === 401) {
+        return NextResponse.redirect(new URL("/login", request.url));
+      }
 
       if (response.ok) {
         const { status } = await response.json();
