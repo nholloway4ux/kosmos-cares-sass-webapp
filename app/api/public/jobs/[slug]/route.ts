@@ -29,6 +29,8 @@ export async function GET(req: Request, { params }: { params: { slug: string } }
       industry: job.industry,
       founded: job.founded,
       website: job.website,
+      // use the per-job recruiterEmail (matches Prisma model)
+      recruiterEmail: job.recruiterEmail ?? null,
       organization: {
         name: job.organization?.name ?? null,
         slug: job.organization?.subdomain ?? null,

@@ -61,7 +61,9 @@ export async function POST(req: Request) {
 
     const token = signToken(payload);
 
-    return NextResponse.json({
+    // Mirror login behavior: set httpOnly cookie so server-side requests (middleware, redirects)
+    // will see the JWT when the browser returns from an external redirect (Stripe checkout).
+    const res = NextResponse.json({
       success: true,
       token,
       organization: {
@@ -70,6 +72,18 @@ export async function POST(req: Request) {
         subdomain: result.organization.subdomain,
       },
     });
+
+    res.cookies.set({
+      name: "jwt",
+      value: token,
+      httpOnly: true,
+      path: "/",
+      maxAge: 24 * 60 * 60, // 24 hours
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+    });
+
+    return res;
   } catch (error) {
     console.error("Signup error:", error);
     return NextResponse.json({ error: "Something went wrong" }, { status: 500 });

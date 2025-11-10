@@ -9,14 +9,14 @@ datasource db {
 }
 
 model Organization {
-  id            String    @id @default(uuid())
-  name          String
-  subdomain     String    @unique
-  createdAt     DateTime  @default(now())
-  subscriptionStatus String @default("FREE") // FREE, ACTIVE, EXPIRED
-  subscriptionEndsAt DateTime?
-  users         User[]
-  jobs          Job[]
+  id                  String    @id @default(uuid())
+  name                String
+  subdomain           String    @unique
+  createdAt           DateTime  @default(now())
+  subscriptionStatus  String    @default("FREE") // FREE, ACTIVE, EXPIRED
+  subscriptionEndsAt  DateTime?
+  users               User[]
+  jobs                Job[]
 }
 
 model User {
@@ -42,6 +42,9 @@ model Job {
   status        JobStatus    @default(DRAFT)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
+
+  // Per-job recruiter / notification email
+  recruiterEmail String?     
 
   // Enhanced fields for rich listing
   salary        String?      // e.g., "$80,000 - $120,000"

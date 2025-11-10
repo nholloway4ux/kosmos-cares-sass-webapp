@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const jobs = await prisma.job.findMany({
     where: { organizationId: payload.organizationId },
     orderBy: { createdAt: "desc" },
-    select: { id: true, title: true, slug: true, status: true, createdAt: true },
+    select: { id: true, title: true, slug: true, status: true, createdAt: true, recruiterEmail: true },
   });
 
   return NextResponse.json({ jobs });
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   if (!payload) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { title, description, location, requirements } = body;
+  const { title, description, location, requirements, recruiterEmail } = body;
 
   if (!title || !description) {
     return NextResponse.json({ error: "Title and description are required" }, { status: 400 });
@@ -67,6 +67,7 @@ export async function POST(req: Request) {
       description,
       location,
       requirements: requirements || "",
+      recruiterEmail: recruiterEmail || null,
       status: finalStatus,
       slug,
       organizationId: payload.organizationId,

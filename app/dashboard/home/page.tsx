@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import Link from "next/link";
+import SubscriptionCompleteClient from "./SubscriptionCompleteClient";
 
 interface UserData {
   userId: string;
@@ -32,6 +33,7 @@ function isSubscriptionStatus(val: any): val is SubscriptionStatus {
 
 export default function DashboardHome() {
   const router = useRouter();
+  const search = useSearchParams();
   const [user, setUser] = useState<UserData | null>(null);
   const [jobStats, setJobStats] = useState<JobStats>({ total: 0, published: 0, draft: 0 });
   const [loading, setLoading] = useState(true);
@@ -40,6 +42,43 @@ export default function DashboardHome() {
   useEffect(() => {
     loadDashboard();
   }, []);
+
+  useEffect(() => {
+    const sessionId = search.get("session_id");
+    if (!sessionId) return;
+
+    // read token from localStorage (signup/login sets it there)
+    const token = localStorage.getItem("jwt");
+    if (!token) {
+      // no token — redirect to login
+      router.push("/login");
+      return;
+    }
+
+    (async () => {
+      try {
+        const res = await fetch(`/api/subscription/complete?session_id=${encodeURIComponent(sessionId)}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (res.ok) {
+          // refresh dashboard data so subscription status updates immediately
+          await loadDashboard();
+        } else {
+          console.warn("[dashboard] subscription/complete returned non-ok", await res.text());
+        }
+
+        // remove session_id from URL to clean up
+        router.replace("/dashboard/home");
+      } catch (err) {
+        console.error("subscription complete call failed", err);
+      }
+    })();
+  }, [router, search]);
 
   async function loadDashboard() {
     try {
@@ -503,6 +542,7 @@ export default function DashboardHome() {
           </CardContent>
         </Card>
       </div>
+      <SubscriptionCompleteClient />
     </div>
   );
 }

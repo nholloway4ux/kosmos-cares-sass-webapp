@@ -4,9 +4,11 @@ import { sendEmail } from "@/lib/mailer";
 
 export async function POST(req: Request, { params }: { params: { slug: string } }) {
   const { slug } = params;
-  // find job and recruiter email
-  const job = await prisma.job.findUnique({ where: { slug } });
-  if (!job || job.status !== "PUBLISHED") return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // find job and include organization so we can get fallback email if needed
+  const job = await prisma.job.findUnique({ where: { slug }, include: { organization: true } });
+  if (!job || job.status !== "PUBLISHED") {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
 
   // parse form data (expecting multipart/form-data)
   const form = await req.formData();
@@ -15,8 +17,8 @@ export async function POST(req: Request, { params }: { params: { slug: string } 
   const phone = form.get("phone")?.toString() ?? "";
   const resume = form.get("resume") as File | null;
 
-  // send email with attachment to recruiterEmail
-  const attachments = [];
+  // prepare attachments if resume present
+  const attachments: Array<{ filename: string; content: Buffer | string }> = [];
   if (resume && typeof resume.arrayBuffer === "function") {
     const buffer = Buffer.from(await resume.arrayBuffer());
     attachments.push({ filename: (resume as any).name || "resume", content: buffer });
@@ -29,13 +31,26 @@ export async function POST(req: Request, { params }: { params: { slug: string } 
     <p><strong>Phone:</strong> ${phone}</p>
   `;
 
-  await sendEmail({
-    to: job.recruiterEmail,
-    subject: `Application: ${job.title}`,
-    html,
-    attachments,
-  });
+  // choose recipient: per-job recruiterEmail -> fallback to env SMTP_FROM -> support -> no-reply
+  const toEmail =
+    job.recruiterEmail ||
+    process.env.SMTP_FROM ||
+    process.env.NEXT_PUBLIC_SUPPORT_EMAIL ||
+    "no-reply@localhost";
 
-  // Important: do NOT persist candidate data
+  try {
+    await sendEmail({
+      to: toEmail,
+      subject: `Application: ${job.title}`,
+      html,
+      attachments,
+    });
+  } catch (err) {
+    console.error("Failed to send application email:", err);
+    // don't reveal internal error to client
+    return NextResponse.json({ error: "Failed to send application" }, { status: 500 });
+  }
+
+  // Important: do NOT persist candidate data unless you intend to store applications
   return NextResponse.json({ ok: true });
 }
