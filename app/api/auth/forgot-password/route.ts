@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { prisma } from "@/lib/prisma";
-import { sendResetEmail } from "@/lib/mailer";
+import { sendEmail } from "@/lib/mailer";
 
 export async function POST(req: Request) {
   try {
@@ -20,7 +20,14 @@ export async function POST(req: Request) {
     const base = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
     const resetUrl = `${base}/reset-password/${token}`;
 
-    await sendResetEmail(email, resetUrl);
+    // Send a simple reset email using the shared sendEmail helper
+    await sendEmail({
+      to: email,
+      subject: "Reset your password",
+      text: `You requested a password reset. Open this link to reset your password: ${resetUrl}`,
+      html: `<p>You requested a password reset. Click the link below to reset your password (expires in 1 hour):</p>
+             <p><a href="${resetUrl}">${resetUrl}</a></p>`,
+    });
 
     return NextResponse.json({}, { status: 200 });
   } catch (err) {
