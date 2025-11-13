@@ -49,9 +49,10 @@ export async function POST(req: Request) {
 
     // Prefer metadata on subscription or session
     const subscriptionId =
-      typeof (session as any).subscription === "string"
-        ? (session as any).subscription
-        : (session as any).subscription?.id;
+      typeof session.subscription === "string"
+        ? session.subscription
+        : ((session.subscription as Stripe.Subscription | undefined)?.id ??
+          null);
 
     let orgId: string | null = session.metadata?.organizationId ?? null;
 
@@ -61,17 +62,15 @@ export async function POST(req: Request) {
       const sub = subRaw as unknown as Stripe.Subscription;
 
       // Try to get orgId from subscription metadata if not present
-      orgId =
-        orgId ||
-        (sub.metadata && (sub.metadata.organizationId ?? null)) ||
-        null;
+      orgId = orgId || (sub.metadata?.organizationId ?? null);
 
       // Fallback: map using customer email if orgId missing
       if (!orgId) {
         const custEmail =
           session.customer_details?.email ??
-          (session.customer as any)?.email ??
-          null;
+          (typeof session.customer === "object" && session.customer !== null
+            ? (session.customer as Stripe.Customer).email
+            : null);
         if (custEmail) {
           const org = await prisma.organization.findFirst({
             where: { users: { some: { email: custEmail } } },
@@ -81,9 +80,13 @@ export async function POST(req: Request) {
         }
       }
 
-      const periodEnd = (sub as any).current_period_end
-        ? new Date((sub as any).current_period_end * 1000)
-        : null;
+      // SAFELY read current_period_end at runtime (Stripe types may not expose this prop)
+      const subAsRecord = sub as unknown as Record<string, unknown>;
+      const periodEnd =
+        typeof subAsRecord.current_period_end === "number"
+          ? new Date((subAsRecord.current_period_end as number) * 1000)
+          : null;
+
       const mapped = mapStatusToDb(sub.status);
 
       if (orgId) {

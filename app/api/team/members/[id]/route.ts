@@ -1,13 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/app/lib/auth";
 
 export async function DELETE(
-  req: Request,
-  { params }: { params: { id: string } }
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = req.headers.get("authorization") ?? "";
+    const auth = request.headers.get("authorization") ?? "";
     const token = auth.replace(/^Bearer\s+/i, "");
     const payload = verifyToken(token);
 
@@ -15,7 +15,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     // Verify user belongs to same org
     const user = await prisma.user.findUnique({ where: { id } });

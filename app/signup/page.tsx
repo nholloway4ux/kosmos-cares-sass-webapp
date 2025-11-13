@@ -47,17 +47,17 @@ export default function SignupPage() {
       }),
     });
 
-    let data: any = null;
+    let data: { token?: string; error?: string } | null = null;
     try {
-      data = await res.json();
-    } catch (err) {
+      data = (await res.json()) as { token?: string; error?: string };
+    } catch {
       return setError("Something went wrong");
     }
 
     if (!res.ok) return setError(data?.error ?? "Signup failed");
 
     // Save token and redirect to onboarding/subscription page
-    localStorage.setItem("jwt", data.token);
+    if (data?.token) localStorage.setItem("jwt", data.token);
     router.push(`/onboarding/subscription`);
   }
 

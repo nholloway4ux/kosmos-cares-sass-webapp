@@ -4,8 +4,16 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
+interface Job {
+  id: string;
+  title: string;
+  status: string;
+  createdAt: string;
+  slug: string;
+}
+
 export default function JobsPage() {
-  const [jobs, setJobs] = useState<any[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -16,7 +24,9 @@ export default function JobsPage() {
     }
     fetch("/api/public/jobs", { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
-      .then((d) => setJobs(d.jobs || []))
+      .then((d: { jobs?: Job[] }) => {
+        setJobs(Array.isArray(d.jobs) ? d.jobs : []);
+      })
       .catch(() => setError("Failed to load"));
   }, []);
 

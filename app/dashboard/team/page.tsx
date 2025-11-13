@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,11 +24,7 @@ export default function TeamManagementPage() {
   const [error, setError] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadTeam();
-  }, []);
-
-  async function loadTeam() {
+  const loadTeam = useCallback(async () => {
     try {
       const token = localStorage.getItem("jwt");
       if (!token) {
@@ -52,12 +49,17 @@ export default function TeamManagementPage() {
         const data = await res.json();
         setMembers(data.members || []);
       }
-    } catch (err) {
+    } catch {
+      // error object unused — set a friendly message
       setError("Failed to load team");
     }
-  }
+  }, [router]);
 
-  async function inviteMember(e: React.FormEvent) {
+  useEffect(() => {
+    loadTeam();
+  }, [loadTeam]);
+
+  async function inviteMember(e: FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
@@ -78,8 +80,13 @@ export default function TeamManagementPage() {
 
       setNewEmail("");
       await loadTeam();
-    } catch (err: any) {
-      setError(err.message || "Failed to invite member");
+    } catch (err: unknown) {
+      // Narrow unknown to Error for a message; fallback to a string representation otherwise.
+      if (err instanceof Error) {
+        setError(err.message || "Failed to invite member");
+      } else {
+        setError(String(err) || "Failed to invite member");
+      }
     } finally {
       setLoading(false);
     }
@@ -98,7 +105,7 @@ export default function TeamManagementPage() {
       if (res.ok) {
         await loadTeam();
       }
-    } catch (err) {
+    } catch {
       setError("Failed to remove member");
     }
   }

@@ -99,12 +99,14 @@ export async function POST(req: Request) {
       checkoutSession.id
     );
     return NextResponse.json({ url: checkoutSession.url });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    // Narrow unknown to get a useful message safely (no `any`)
+    const message =
+      error instanceof Error ? error.message : String(error ?? "Unknown error");
     console.error("Subscription creation error:", error);
     return NextResponse.json(
       {
-        error:
-          error.message || "Failed to create subscription. Please try again.",
+        error: message || "Failed to create subscription. Please try again.",
       },
       { status: 500 }
     );

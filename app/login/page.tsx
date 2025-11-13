@@ -6,6 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
 
+declare global {
+  interface Window {
+    __turnstileCallback?: (token: string) => void;
+  }
+}
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,8 +28,7 @@ export default function LoginPage() {
       return;
     }
 
-    (window as any).__turnstileCallback = (token: string) =>
-      setCaptchaToken(token);
+    window.__turnstileCallback = (token: string) => setCaptchaToken(token);
     if (!document.querySelector("#cf-turnstile-script")) {
       const s = document.createElement("script");
       s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
@@ -56,11 +61,11 @@ export default function LoginPage() {
       body: JSON.stringify({ email, password }),
     });
 
-    let data: any = null;
+    let data: { token?: string; error?: string } | null = null;
     try {
       // only attempt to parse JSON if server returned a body
-      data = await res.json();
-    } catch (err) {
+      data = (await res.json()) as { token?: string; error?: string };
+    } catch {
       data = null;
     }
     setLoading(false);
@@ -79,7 +84,7 @@ export default function LoginPage() {
       data?.token?.slice(0, 32)
     );
     // keep client-side token for API calls that use Authorization header
-    localStorage.setItem("jwt", data.token);
+    if (data?.token) localStorage.setItem("jwt", data.token);
     // replace history entry so Back doesn't go back to login
     router.replace("/dashboard/home");
   }

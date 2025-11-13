@@ -1,11 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(
-  req: Request,
-  { params }: { params: { slug: string } }
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string }> }
 ) {
-  const { slug } = params;
+  // params is provided as a Promise by Next.js types; await it.
+  const { slug } = await params;
   const job = await prisma.job.findUnique({
     where: { slug },
     include: { organization: true },

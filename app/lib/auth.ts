@@ -33,17 +33,31 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.id = (user as any).id;
-        token.role = (user as any).role;
-        token.organizationId = (user as any).organizationId;
+        // Avoid `any` by narrowing user to a minimal shape
+        type MinimalUser = {
+          id?: string;
+          role?: string;
+          organizationId?: string;
+        };
+        const u = user as unknown as MinimalUser;
+        token.id = u.id;
+        token.role = u.role;
+        token.organizationId = u.organizationId;
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
-        (session.user as any).id = token.id;
-        (session.user as any).role = token.role;
-        (session.user as any).organizationId = token.organizationId;
+        // Avoid `any` by narrowing session.user to a minimal shape
+        type MinimalUser = {
+          id?: string;
+          role?: string;
+          organizationId?: string;
+        };
+        const su = session.user as unknown as MinimalUser;
+        su.id = token.id as string | undefined;
+        su.role = token.role as string | undefined;
+        su.organizationId = token.organizationId as string | undefined;
       }
       return session;
     },

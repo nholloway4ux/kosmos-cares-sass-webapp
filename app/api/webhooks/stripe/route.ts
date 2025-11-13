@@ -48,8 +48,28 @@ async function safeUpdateOrg(
   }
 }
 
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+/**
+ * Extract customer value from a runtime Stripe object. Stripe places the customer
+ * either as a string id or an expanded object. We return either the string id or
+ * the runtime record for the expanded object; we don't pretend it is a typed
+ * `Stripe.Customer` because that would require all fields to be present.
+ */
+function extractCustomer(
+  obj: unknown
+): string | Record<string, unknown> | undefined {
+  if (!isObject(obj)) return undefined;
+  const c = (obj as Record<string, unknown>).customer;
+  if (typeof c === "string") return c;
+  if (isObject(c)) return c;
+  return undefined;
+}
+
 async function findOrgIdFromCustomer(
-  customerId?: string | Stripe.Customer | null,
+  customerId?: string | Record<string, unknown> | null,
   emailFallback?: string | null
 ) {
   // Try to read customer email from Stripe then match with organization users
@@ -58,10 +78,25 @@ async function findOrgIdFromCustomer(
     if (!customerId && emailFallback) {
       email = emailFallback;
     } else if (customerId && typeof customerId === "string") {
-      const cust = await stripe.customers.retrieve(customerId);
-      email = (cust as any).email ?? null;
+      const cust = (await stripe.customers.retrieve(customerId)) as unknown;
+      if (isObject(cust)) {
+        const maybeEmail = (cust as Record<string, unknown>).email;
+        if (typeof maybeEmail === "string") {
+          email = maybeEmail;
+        } else {
+          email = null;
+        }
+      } else {
+        email = null;
+      }
     } else if (customerId && typeof customerId === "object") {
-      email = (customerId as any).email ?? null;
+      // customerId is an expanded customer object (runtime record)
+      const custObj = customerId as Record<string, unknown>;
+      if (typeof custObj.email === "string") {
+        email = custObj.email as string;
+      } else {
+        email = null;
+      }
     }
 
     if (!email) return null;
@@ -92,10 +127,10 @@ export async function POST(req: Request) {
         signature,
         process.env.STRIPE_WEBHOOK_SECRET!
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(
         "⚠️  Webhook signature verification failed.",
-        err?.message || err
+        (err as Error)?.message || err
       );
       // Stripe will retry on non-2xx; return 400 to make failure explicit
       return NextResponse.json(
@@ -124,24 +159,26 @@ export async function POST(req: Request) {
   try {
     // --- checkout.session.completed (primary for Checkout-based subscriptions) ---
     if (event.type === "checkout.session.completed") {
-      // event.data.object may be shallow — treat as any initially
-      let session = event.data.object as any as Stripe.Checkout.Session;
+      const sessionObj = event.data.object as unknown;
+      // Treat as Checkout.Session where possible
+      let session = sessionObj as unknown as Stripe.Checkout.Session;
       console.log(
         "[stripe] checkout.session.completed raw session id:",
-        session.id,
+        isObject(sessionObj) &&
+          typeof (sessionObj as Record<string, unknown>).id === "string"
+          ? (sessionObj as Record<string, unknown>).id
+          : undefined,
         "metadata:",
-        session.metadata
+        session?.metadata ?? null
       );
 
       // If metadata or subscription info missing, retrieve the session from Stripe with expand
-      if (
-        !session.metadata ||
-        Object.keys(session.metadata).length === 0 ||
-        !session.subscription
-      ) {
+      const hasMetadata =
+        session.metadata && Object.keys(session.metadata).length > 0;
+      if (!hasMetadata || !session.subscription) {
         try {
           const fetched = await stripe.checkout.sessions.retrieve(
-            typeof session.id === "string" ? session.id : (session.id as any),
+            typeof session.id === "string" ? session.id : undefined!,
             {
               expand: ["subscription", "customer"],
             }
@@ -149,9 +186,9 @@ export async function POST(req: Request) {
           session = fetched as unknown as Stripe.Checkout.Session;
           console.log(
             "[stripe] fetched session (expanded) metadata:",
-            (session as any).metadata,
+            session.metadata,
             "subscription:",
-            (session as any).subscription
+            session.subscription
           );
         } catch (err) {
           console.warn("[stripe] failed to fetch expanded session", err);
@@ -159,11 +196,18 @@ export async function POST(req: Request) {
       }
 
       const subscriptionId =
-        typeof (session as any).subscription === "string"
-          ? (session as any).subscription
-          : (session as any).subscription?.id;
+        typeof session.subscription === "string"
+          ? session.subscription
+          : (session.subscription?.id ?? null);
+
       // prefer subscription.metadata, but session.metadata can carry org info too
-      const orgFromSession = (session as any).metadata?.organizationId ?? null;
+      let orgFromSession: string | null = null;
+      if (isObject(session.metadata)) {
+        const m = session.metadata as Record<string, unknown>;
+        if (typeof m.organizationId === "string") {
+          orgFromSession = m.organizationId as string;
+        }
+      }
 
       if (subscriptionId) {
         try {
@@ -171,36 +215,62 @@ export async function POST(req: Request) {
           const sub = (await stripe.subscriptions.retrieve(
             subscriptionId
           )) as unknown as Stripe.Subscription;
-          const status = sub.status;
+
+          // SAFELY read current_period_end from the runtime object
+          const subAsRecord = sub as unknown as Record<string, unknown>;
           let periodEnd: Date | null = null;
 
-          // current_period_end is present on Stripe.Subscription
-          if ((sub as any).current_period_end)
-            periodEnd = new Date((sub as any).current_period_end * 1000);
-          else if ((sub as any).latest_invoice) {
+          if (typeof subAsRecord.current_period_end === "number") {
+            periodEnd = new Date(
+              (subAsRecord.current_period_end as number) * 1000
+            );
+          } else if (
+            typeof sub.latest_invoice !== "undefined" &&
+            sub.latest_invoice
+          ) {
             try {
-              // latest_invoice can be a string id or an object - retrieve the invoice and assert its type
               const invId =
-                typeof (sub as any).latest_invoice === "string"
-                  ? (sub as any).latest_invoice
-                  : (sub as any).latest_invoice?.id;
-              const inv = (await stripe.invoices.retrieve(
-                invId
-              )) as unknown as Stripe.Invoice;
-              if (inv && (inv as any).period_end)
-                periodEnd = new Date((inv as any).period_end * 1000);
+                typeof sub.latest_invoice === "string"
+                  ? sub.latest_invoice
+                  : isObject(sub.latest_invoice) &&
+                      typeof (sub.latest_invoice as Record<string, unknown>)
+                        .id === "string"
+                    ? ((sub.latest_invoice as Record<string, unknown>)
+                        .id as string)
+                    : undefined;
+              if (typeof invId === "string") {
+                const inv = (await stripe.invoices.retrieve(
+                  invId as string
+                )) as unknown as Stripe.Invoice;
+                if (typeof inv.period_end === "number")
+                  periodEnd = new Date(inv.period_end * 1000);
+              }
             } catch (ie) {
               console.warn("[stripe] invoice retrieve fallback failed", ie);
             }
           }
 
-          // metadata on subscription may include organizationId
-          const orgId =
-            (sub.metadata && (sub.metadata.organizationId ?? null)) ||
-            orgFromSession;
+          // metadata on subscription may include organizationId (read safely)
+          let orgId: string | null = null;
+          if (isObject(sub.metadata)) {
+            const sm = sub.metadata as Record<string, unknown>;
+            if (typeof sm.organizationId === "string")
+              orgId = sm.organizationId as string;
+          }
+          orgId = orgId || orgFromSession;
+
+          // read status safely
+          let subStatus: string | null = null;
+          if (
+            isObject(sub) &&
+            typeof (sub as Record<string, unknown>).status === "string"
+          ) {
+            subStatus = (sub as Record<string, unknown>).status as string;
+          }
 
           if (orgId) {
-            await safeUpdateOrg(orgId, sub.status, periodEnd);
+            // call safeUpdateOrg with validated values
+            await safeUpdateOrg(orgId, subStatus, periodEnd);
           } else {
             console.warn(
               "[stripe] checkout.session.completed: no organizationId metadata and unable to map via customer"
@@ -229,43 +299,107 @@ export async function POST(req: Request) {
 
     // --- invoice.payment_succeeded ---
     if (event.type === "invoice.payment_succeeded") {
-      // event payload may be shallow/untyped — use any to read subscription field safely
-      const invoice = event.data.object as any;
-      const subscriptionId =
-        typeof invoice.subscription === "string"
-          ? invoice.subscription
-          : (invoice.subscription as any)?.id;
+      const invoiceObj = event.data.object as unknown;
+      // read subscription field (string or object)
+      const invoiceSubscriptionId =
+        isObject(invoiceObj) &&
+        typeof (invoiceObj as Record<string, unknown>).subscription === "string"
+          ? ((invoiceObj as Record<string, unknown>).subscription as string)
+          : isObject(invoiceObj) &&
+              isObject((invoiceObj as Record<string, unknown>).subscription)
+            ? ((
+                (invoiceObj as Record<string, unknown>).subscription as Record<
+                  string,
+                  unknown
+                >
+              ).id as string | undefined)
+            : undefined;
+
+      const invoiceId =
+        isObject(invoiceObj) &&
+        typeof (invoiceObj as Record<string, unknown>).id === "string"
+          ? (invoiceObj as Record<string, unknown>).id
+          : undefined;
+
+      const invoiceMetadata =
+        isObject(invoiceObj) &&
+        isObject((invoiceObj as Record<string, unknown>).metadata)
+          ? ((invoiceObj as Record<string, unknown>).metadata as Record<
+              string,
+              unknown
+            >)
+          : undefined;
+
+      const invoiceCustomerEmail =
+        isObject(invoiceObj) &&
+        typeof (invoiceObj as Record<string, unknown>).customer_email ===
+          "string"
+          ? ((invoiceObj as Record<string, unknown>).customer_email as string)
+          : null;
+
       console.log(
         "[stripe] invoice.payment_succeeded invoice:",
-        invoice.id,
+        invoiceId,
         "metadata:",
-        invoice.metadata
+        invoiceMetadata
       );
-      if (subscriptionId) {
+
+      if (invoiceSubscriptionId) {
         try {
           const sub = (await stripe.subscriptions.retrieve(
-            subscriptionId
+            invoiceSubscriptionId
           )) as unknown as Stripe.Subscription;
+
           console.log(
             "[stripe] invoice -> subscription:",
-            (sub as any).id,
+            isObject(sub) &&
+              typeof (sub as Record<string, unknown>).id === "string"
+              ? (sub as Record<string, unknown>).id
+              : undefined,
             "metadata:",
-            (sub as any).metadata
+            sub.metadata
           );
-          let periodEnd: Date | null = null;
-          if ((sub as any).current_period_end)
-            periodEnd = new Date((sub as any).current_period_end * 1000);
-          else if (invoice.period_end)
-            periodEnd = new Date(invoice.period_end * 1000);
 
-          let orgId =
-            (sub as any).metadata?.organizationId ||
-            invoice.metadata?.organizationId ||
-            null;
+          // SAFELY read current_period_end from runtime object
+          const subAsRecord = sub as unknown as Record<string, unknown>;
+          let periodEnd: Date | null = null;
+          if (typeof subAsRecord.current_period_end === "number") {
+            periodEnd = new Date(
+              (subAsRecord.current_period_end as number) * 1000
+            );
+          } else if (
+            isObject(invoiceObj) &&
+            typeof (invoiceObj as Record<string, unknown>).period_end ===
+              "number"
+          ) {
+            periodEnd = new Date(
+              ((invoiceObj as Record<string, unknown>).period_end as number) *
+                1000
+            );
+          }
+
+          // Safe metadata extraction for org id
+          let orgId: string | null = null;
+          if (
+            isObject(sub.metadata) &&
+            typeof (sub.metadata as Record<string, unknown>).organizationId ===
+              "string"
+          ) {
+            orgId = (sub.metadata as Record<string, unknown>)
+              .organizationId as string;
+          } else if (
+            invoiceMetadata &&
+            typeof invoiceMetadata.organizationId === "string"
+          ) {
+            orgId = invoiceMetadata.organizationId as string;
+          }
+
           if (!orgId) {
+            // use the new helper to extract a string id or a runtime customer object
+            const maybeSubCustomer = extractCustomer(sub as unknown);
             orgId = await findOrgIdFromCustomer(
-              (sub as any).customer,
-              invoice.customer_email ?? null
+              maybeSubCustomer ?? undefined,
+              invoiceCustomerEmail ?? null
             );
             if (orgId)
               console.log(
@@ -274,7 +408,16 @@ export async function POST(req: Request) {
               );
           }
 
-          if (orgId) await safeUpdateOrg(orgId, sub.status, periodEnd);
+          // read status safely
+          let subStatus: string | null = null;
+          if (
+            isObject(sub) &&
+            typeof (sub as Record<string, unknown>).status === "string"
+          ) {
+            subStatus = (sub as Record<string, unknown>).status as string;
+          }
+
+          if (orgId) await safeUpdateOrg(orgId, subStatus, periodEnd);
           else
             console.warn(
               "[stripe] invoice.payment_succeeded: no org metadata and could not map customer"
@@ -282,7 +425,7 @@ export async function POST(req: Request) {
         } catch (err) {
           console.error(
             "[stripe] failed to handle invoice.payment_succeeded for subscription",
-            subscriptionId,
+            invoiceSubscriptionId,
             err
           );
         }
@@ -299,28 +442,53 @@ export async function POST(req: Request) {
       event.type === "customer.subscription.updated" ||
       event.type === "customer.subscription.deleted"
     ) {
-      // event.data.object may be shallow; widen to any then to Subscription
-      const subscription = event.data.object as any as Stripe.Subscription;
+      const subscriptionObj = event.data.object as unknown;
+      const subscription = subscriptionObj as unknown as Stripe.Subscription;
+
       console.log(
         "[stripe] subscription lifecycle event:",
         event.type,
         "id:",
-        (subscription as any).id,
+        isObject(subscription) &&
+          typeof (subscription as Record<string, unknown>).id === "string"
+          ? (subscription as Record<string, unknown>).id
+          : undefined,
         "metadata:",
-        (subscription as any).metadata,
+        subscription.metadata,
         "status:",
-        (subscription as any).status
+        isObject(subscription) &&
+          typeof (subscription as Record<string, unknown>).status === "string"
+          ? (subscription as Record<string, unknown>).status
+          : undefined
       );
 
-      // compute period end
+      // compute period end safely
       let periodEnd: Date | null = null;
-      if ((subscription as any).current_period_end)
-        periodEnd = new Date((subscription as any).current_period_end * 1000);
+      const subscriptionRec = subscription as unknown as Record<
+        string,
+        unknown
+      >;
+      if (typeof subscriptionRec.current_period_end === "number")
+        periodEnd = new Date(
+          (subscriptionRec.current_period_end as number) * 1000
+        );
 
-      let orgId = (subscription as any).metadata?.organizationId ?? null;
-      if (!orgId) {
+      // Safe read of organizationId from metadata
+      let orgId: string | null = null;
+      if (
+        isObject(subscription.metadata) &&
+        typeof (subscription.metadata as Record<string, unknown>)
+          .organizationId === "string"
+      ) {
+        orgId = (subscription.metadata as Record<string, unknown>)
+          .organizationId as string;
+      } else {
+        // use the helper to extract customer id or record (no cast to Stripe.Customer)
+        const maybeSubscriptionCustomer = extractCustomer(
+          subscription as unknown
+        );
         orgId = await findOrgIdFromCustomer(
-          (subscription as any).customer,
+          maybeSubscriptionCustomer ?? undefined,
           null
         );
         if (orgId)
@@ -334,7 +502,11 @@ export async function POST(req: Request) {
         const statusToSet =
           event.type === "customer.subscription.deleted"
             ? "free"
-            : (subscription as any).status;
+            : isObject(subscription) &&
+                typeof (subscription as Record<string, unknown>).status ===
+                  "string"
+              ? ((subscription as Record<string, unknown>).status as string)
+              : null;
         await safeUpdateOrg(orgId, statusToSet, periodEnd);
       } else {
         console.warn(

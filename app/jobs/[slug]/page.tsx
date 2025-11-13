@@ -185,7 +185,7 @@ export default function PublicJobPage() {
             {job.responsibilities && (
               <Card>
                 <CardHeader>
-                  <CardTitle>What You'll Do</CardTitle>
+                  <CardTitle>What You&apos;ll Do</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="prose max-w-none whitespace-pre-wrap">
@@ -199,7 +199,7 @@ export default function PublicJobPage() {
             {job.qualifications && (
               <Card>
                 <CardHeader>
-                  <CardTitle>What We're Looking For</CardTitle>
+                  <CardTitle>What We&apos;re Looking For</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="prose max-w-none whitespace-pre-wrap">
@@ -317,7 +317,8 @@ export default function PublicJobPage() {
                     <div className="p-4 bg-green-50 border border-green-200 rounded text-green-800">
                       <p className="font-medium">Application Submitted!</p>
                       <p className="text-sm mt-1">
-                        We'll review your application and get back to you soon.
+                        We&apos;ll review your application and get back to you
+                        soon.
                       </p>
                     </div>
                   ) : (

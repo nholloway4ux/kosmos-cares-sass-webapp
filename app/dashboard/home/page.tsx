@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -32,13 +32,15 @@ interface JobStats {
 
 const SUBSCRIPTION_STATUSES = ["FREE", "ACTIVE", "EXPIRED"] as const;
 type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
-function isSubscriptionStatus(val: any): val is SubscriptionStatus {
-  return SUBSCRIPTION_STATUSES.includes(val);
+function isSubscriptionStatus(val: unknown): val is SubscriptionStatus {
+  return (
+    typeof val === "string" &&
+    SUBSCRIPTION_STATUSES.includes(val as SubscriptionStatus)
+  );
 }
 
 export default function DashboardHome() {
   const router = useRouter();
-  const search = useSearchParams();
   const [user, setUser] = useState<UserData | null>(null);
   const [jobStats, setJobStats] = useState<JobStats>({
     total: 0,
@@ -48,12 +50,98 @@ export default function DashboardHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadDashboard();
-  }, []);
+  const loadDashboard = useCallback(async () => {
+    try {
+      const token = localStorage.getItem("jwt");
+      if (!token) {
+        router.push("/login");
+        return;
+      }
+      // Fetch subscription status
+      const subRes = await fetch("/api/subscription/status", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      let subscriptionStatus: SubscriptionStatus = "FREE";
+      let subscriptionEndsAt: string | undefined = undefined;
+
+      if (subRes.ok) {
+        const subData = await subRes.json();
+        if (isSubscriptionStatus(subData.status)) {
+          subscriptionStatus = subData.status;
+        }
+        if (typeof subData.endsAt === "string") {
+          subscriptionEndsAt = subData.endsAt;
+        }
+      }
+
+      // Fetch jobs stats
+      const jobsRes = await fetch("/api/public/jobs", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const stats: JobStats = { total: 0, published: 0, draft: 0 };
+      if (jobsRes.ok) {
+        const jobsData = await jobsRes.json();
+        const jobs = Array.isArray(jobsData.jobs) ? jobsData.jobs : [];
+        stats.total = jobs.length;
+        stats.published = jobs.filter(
+          (j: { status?: string }) => j.status === "PUBLISHED"
+        ).length;
+        stats.draft = jobs.filter(
+          (j: { status?: string }) => j.status === "DRAFT"
+        ).length;
+      }
+
+      // Fetch user info (assuming from JWT)
+      let payload: UserData | null = null;
+      try {
+        const base64Url = token.split(".")[1];
+        const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+        const jsonPayload = decodeURIComponent(
+          atob(base64)
+            .split("")
+            .map(function (c) {
+              return "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2);
+            })
+            .join("")
+        );
+        const jwtPayload = JSON.parse(jsonPayload);
+        payload = {
+          userId: jwtPayload.userId,
+          email: jwtPayload.email,
+          role: jwtPayload.role,
+          organizationId: jwtPayload.organizationId,
+          organizationName: jwtPayload.organizationName,
+          subscriptionStatus,
+          subscriptionEndsAt,
+        };
+      } catch {
+        setError("Invalid user token");
+        setLoading(false);
+        return;
+      }
+
+      setUser(payload);
+
+      setJobStats(stats);
+      setLoading(false);
+    } catch (err) {
+      console.error("Dashboard load error:", err);
+      setError("Failed to load dashboard");
+      setLoading(false);
+    }
+  }, [router]);
 
   useEffect(() => {
-    const sessionId = search.get("session_id");
+    loadDashboard();
+  }, [loadDashboard]);
+
+  useEffect(() => {
+    // read session_id from the browser URL directly to avoid CSR bailout from useSearchParams
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    const params = new URLSearchParams(search);
+    const sessionId = params.get("session_id");
     if (!sessionId) return;
 
     // read token from localStorage (signup/login sets it there)
@@ -93,88 +181,8 @@ export default function DashboardHome() {
         console.error("subscription complete call failed", err);
       }
     })();
-  }, [router, search]);
-
-  async function loadDashboard() {
-    try {
-      const token = localStorage.getItem("jwt");
-      if (!token) {
-        router.push("/login");
-        return;
-      }
-      // Fetch subscription status
-      const subRes = await fetch("/api/subscription/status", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      let subscriptionStatus: SubscriptionStatus = "FREE";
-      let subscriptionEndsAt: string | undefined = undefined;
-
-      if (subRes.ok) {
-        const subData = await subRes.json();
-        if (isSubscriptionStatus(subData.status)) {
-          subscriptionStatus = subData.status;
-        }
-        if (typeof subData.endsAt === "string") {
-          subscriptionEndsAt = subData.endsAt;
-        }
-      }
-
-      // Fetch jobs stats
-      const jobsRes = await fetch("/api/public/jobs", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      let stats = { total: 0, published: 0, draft: 0 };
-      if (jobsRes.ok) {
-        const jobsData = await jobsRes.json();
-        const jobs = jobsData.jobs || [];
-        stats.total = jobs.length;
-        stats.published = jobs.filter(
-          (j: any) => j.status === "PUBLISHED"
-        ).length;
-        stats.draft = jobs.filter((j: any) => j.status === "DRAFT").length;
-      }
-
-      // Fetch user info (assuming from JWT)
-      let payload: UserData | null = null;
-      try {
-        const base64Url = token.split(".")[1];
-        const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-        const jsonPayload = decodeURIComponent(
-          atob(base64)
-            .split("")
-            .map(function (c) {
-              return "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2);
-            })
-            .join("")
-        );
-        const jwtPayload = JSON.parse(jsonPayload);
-        payload = {
-          userId: jwtPayload.userId,
-          email: jwtPayload.email,
-          role: jwtPayload.role,
-          organizationId: jwtPayload.organizationId,
-          organizationName: jwtPayload.organizationName,
-          subscriptionStatus,
-          subscriptionEndsAt,
-        };
-      } catch (e) {
-        setError("Invalid user token");
-        setLoading(false);
-        return;
-      }
-
-      setUser(payload);
-
-      setJobStats(stats);
-      setLoading(false);
-    } catch (err) {
-      console.error("Dashboard load error:", err);
-      setError("Failed to load dashboard");
-      setLoading(false);
-    }
-  }
+    // note: intentionally do not include window/location in deps; include router and loadDashboard only
+  }, [router, loadDashboard]);
 
   function getRoleBadgeVariant(role: string) {
     if (role === "ADMIN") return "default";
@@ -291,8 +299,8 @@ export default function DashboardHome() {
           <Alert variant="warning" className="mb-6">
             <AlertTitle>Free Plan</AlertTitle>
             <AlertDescription>
-              You're on the free plan. Upgrade to publish jobs and unlock all
-              features.
+              You&apos;re on the free plan. Upgrade to publish jobs and unlock
+              all features.
               <Link
                 href="/onboarding/subscription"
                 className="ml-2 underline font-medium"
