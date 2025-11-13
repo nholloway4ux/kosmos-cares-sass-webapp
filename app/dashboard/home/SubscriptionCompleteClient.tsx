@@ -19,13 +19,16 @@ export default function SubscriptionCompleteClient() {
 
     (async () => {
       try {
-        await fetch(`/api/subscription/complete?session_id=${encodeURIComponent(sessionId)}`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        await fetch(
+          `/api/subscription/complete?session_id=${encodeURIComponent(sessionId)}`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
       } catch (err) {
         console.error("subscription complete call failed", err);
       } finally {

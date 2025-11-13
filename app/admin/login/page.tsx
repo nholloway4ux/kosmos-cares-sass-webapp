@@ -24,7 +24,10 @@ export default function AdminLoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center">
-      <form onSubmit={handleLogin} className="w-full max-w-sm space-y-4 p-6 border rounded">
+      <form
+        onSubmit={handleLogin}
+        className="w-full max-w-sm space-y-4 p-6 border rounded"
+      >
         <h1 className="text-xl font-bold">Admin Login</h1>
         <input
           type="email"
@@ -38,7 +41,9 @@ export default function AdminLoginPage() {
           className="w-full border p-2"
           onChange={(e) => setForm({ ...form, password: e.target.value })}
         />
-        <button className="w-full bg-green-600 text-white p-2 rounded">Admin Login</button>
+        <button className="w-full bg-green-600 text-white p-2 rounded">
+          Admin Login
+        </button>
       </form>
     </div>
   );

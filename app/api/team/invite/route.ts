@@ -22,7 +22,10 @@ export async function POST(req: Request) {
     // Check if user already exists
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
-      return NextResponse.json({ error: "User already exists" }, { status: 400 });
+      return NextResponse.json(
+        { error: "User already exists" },
+        { status: 400 }
+      );
     }
 
     // Create temporary password (in production, send invite email)
@@ -47,6 +50,9 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error("Invite error:", error);
-    return NextResponse.json({ error: "Failed to invite member" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to invite member" },
+      { status: 500 }
+    );
   }
 }

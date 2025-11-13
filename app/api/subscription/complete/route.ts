@@ -13,24 +13,38 @@ function mapStatusToDb(status?: string | null) {
   if (!status) return "FREE";
   const s = status.toLowerCase();
   if (s === "active" || s === "trialing") return "ACTIVE";
-  if (s === "past_due" || s === "unpaid" || s === "incomplete" || s === "canceled") return "EXPIRED";
+  if (
+    s === "past_due" ||
+    s === "unpaid" ||
+    s === "incomplete" ||
+    s === "canceled"
+  )
+    return "EXPIRED";
   return "FREE";
 }
 
 export async function POST(req: Request) {
   try {
     const url = new URL(req.url);
-    const sessionId = url.searchParams.get("session_id") ?? (await req.json()).session_id;
-    if (!sessionId) return NextResponse.json({ error: "Missing session_id" }, { status: 400 });
+    const sessionId =
+      url.searchParams.get("session_id") ?? (await req.json()).session_id;
+    if (!sessionId)
+      return NextResponse.json(
+        { error: "Missing session_id" },
+        { status: 400 }
+      );
 
     // Authenticate: accept Bearer token (same as other internal APIs)
     const auth = req.headers.get("authorization") ?? "";
     const token = auth.replace(/^Bearer\s+/i, "");
     const payload = verifyToken(token);
-    if (!payload) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!payload)
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     // Retrieve the Checkout Session, expand subscription and customer so we don't need extra calls later
-    const sessionRaw = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription", "customer"] });
+    const sessionRaw = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ["subscription", "customer"],
+    });
     const session = sessionRaw as unknown as Stripe.Checkout.Session;
 
     // Prefer metadata on subscription or session
@@ -47,11 +61,17 @@ export async function POST(req: Request) {
       const sub = subRaw as unknown as Stripe.Subscription;
 
       // Try to get orgId from subscription metadata if not present
-      orgId = orgId || (sub.metadata && (sub.metadata.organizationId ?? null)) || null;
+      orgId =
+        orgId ||
+        (sub.metadata && (sub.metadata.organizationId ?? null)) ||
+        null;
 
       // Fallback: map using customer email if orgId missing
       if (!orgId) {
-        const custEmail = session.customer_details?.email ?? (session.customer as any)?.email ?? null;
+        const custEmail =
+          session.customer_details?.email ??
+          (session.customer as any)?.email ??
+          null;
         if (custEmail) {
           const org = await prisma.organization.findFirst({
             where: { users: { some: { email: custEmail } } },
@@ -61,7 +81,9 @@ export async function POST(req: Request) {
         }
       }
 
-      const periodEnd = (sub as any).current_period_end ? new Date((sub as any).current_period_end * 1000) : null;
+      const periodEnd = (sub as any).current_period_end
+        ? new Date((sub as any).current_period_end * 1000)
+        : null;
       const mapped = mapStatusToDb(sub.status);
 
       if (orgId) {
@@ -69,11 +91,22 @@ export async function POST(req: Request) {
           where: { id: orgId },
           data: { subscriptionStatus: mapped, subscriptionEndsAt: periodEnd },
         });
-        console.log("[subscription/complete] updated org", orgId, mapped, periodEnd);
+        console.log(
+          "[subscription/complete] updated org",
+          orgId,
+          mapped,
+          periodEnd
+        );
         return NextResponse.json({ ok: true });
       } else {
-        console.warn("[subscription/complete] could not map subscription to org", subscriptionId);
-        return NextResponse.json({ error: "Could not map subscription to organization" }, { status: 404 });
+        console.warn(
+          "[subscription/complete] could not map subscription to org",
+          subscriptionId
+        );
+        return NextResponse.json(
+          { error: "Could not map subscription to organization" },
+          { status: 404 }
+        );
       }
     }
 
@@ -84,7 +117,10 @@ export async function POST(req: Request) {
         where: { id: orgId },
         data: { subscriptionStatus: "ACTIVE", subscriptionEndsAt: endsAt },
       });
-      console.log("[subscription/complete] marked org active (fallback)", orgId);
+      console.log(
+        "[subscription/complete] marked org active (fallback)",
+        orgId
+      );
       return NextResponse.json({ ok: true });
     }
 
@@ -98,16 +134,28 @@ export async function POST(req: Request) {
       if (org?.id) {
         await prisma.organization.update({
           where: { id: org.id },
-          data: { subscriptionStatus: "ACTIVE", subscriptionEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) },
+          data: {
+            subscriptionStatus: "ACTIVE",
+            subscriptionEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          },
         });
-        console.log("[subscription/complete] mapped via email fallback", org.id);
+        console.log(
+          "[subscription/complete] mapped via email fallback",
+          org.id
+        );
         return NextResponse.json({ ok: true });
       }
     }
 
-    return NextResponse.json({ error: "Unable to update subscription" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Unable to update subscription" },
+      { status: 400 }
+    );
   } catch (err) {
     console.error("[subscription/complete] error:", err);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
   }
 }

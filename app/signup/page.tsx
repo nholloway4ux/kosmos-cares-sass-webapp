@@ -4,7 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 
 export default function SignupPage() {
   const [companyName, setCompanyName] = useState("");
@@ -25,17 +31,19 @@ export default function SignupPage() {
 
     // Subdomain validation
     if (!/^[a-zA-Z0-9-]+$/.test(subdomain)) {
-      return setError("Subdomain can only contain letters, numbers, and hyphens");
+      return setError(
+        "Subdomain can only contain letters, numbers, and hyphens"
+      );
     }
 
     const res = await fetch("/api/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
-        companyName, 
+      body: JSON.stringify({
+        companyName,
         subdomain,
-        email, 
-        password 
+        email,
+        password,
       }),
     });
 
@@ -59,7 +67,8 @@ export default function SignupPage() {
         <CardHeader>
           <CardTitle>Create your company account</CardTitle>
           <CardDescription>
-            Get started with a free account. Upgrade anytime to access all features.
+            Get started with a free account. Upgrade anytime to access all
+            features.
           </CardDescription>
         </CardHeader>
         <CardContent>

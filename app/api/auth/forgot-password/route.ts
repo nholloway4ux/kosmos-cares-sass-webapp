@@ -6,7 +6,8 @@ import { sendEmail } from "@/lib/mailer";
 export async function POST(req: Request) {
   try {
     const { email } = await req.json();
-    if (!email) return NextResponse.json({ error: "Email required" }, { status: 400 });
+    if (!email)
+      return NextResponse.json({ error: "Email required" }, { status: 400 });
 
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
@@ -15,7 +16,9 @@ export async function POST(req: Request) {
     }
 
     const secret = process.env.NEXTAUTH_SECRET ?? "";
-    const token = jwt.sign({ userId: user.organizationId }, secret, { expiresIn: "1h" });
+    const token = jwt.sign({ userId: user.organizationId }, secret, {
+      expiresIn: "1h",
+    });
 
     const base = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
     const resetUrl = `${base}/reset-password/${token}`;
@@ -31,6 +34,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({}, { status: 200 });
   } catch (err) {
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error" + err }, { status: 500 });
   }
 }

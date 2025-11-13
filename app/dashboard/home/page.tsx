@@ -2,10 +2,15 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Separator } from "@/components/ui/separator";
 import Link from "next/link";
 import SubscriptionCompleteClient from "./SubscriptionCompleteClient";
 
@@ -26,7 +31,7 @@ interface JobStats {
 }
 
 const SUBSCRIPTION_STATUSES = ["FREE", "ACTIVE", "EXPIRED"] as const;
-type SubscriptionStatus = typeof SUBSCRIPTION_STATUSES[number];
+type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 function isSubscriptionStatus(val: any): val is SubscriptionStatus {
   return SUBSCRIPTION_STATUSES.includes(val);
 }
@@ -35,7 +40,11 @@ export default function DashboardHome() {
   const router = useRouter();
   const search = useSearchParams();
   const [user, setUser] = useState<UserData | null>(null);
-  const [jobStats, setJobStats] = useState<JobStats>({ total: 0, published: 0, draft: 0 });
+  const [jobStats, setJobStats] = useState<JobStats>({
+    total: 0,
+    published: 0,
+    draft: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,19 +66,25 @@ export default function DashboardHome() {
 
     (async () => {
       try {
-        const res = await fetch(`/api/subscription/complete?session_id=${encodeURIComponent(sessionId)}`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const res = await fetch(
+          `/api/subscription/complete?session_id=${encodeURIComponent(sessionId)}`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
 
         if (res.ok) {
           // refresh dashboard data so subscription status updates immediately
           await loadDashboard();
         } else {
-          console.warn("[dashboard] subscription/complete returned non-ok", await res.text());
+          console.warn(
+            "[dashboard] subscription/complete returned non-ok",
+            await res.text()
+          );
         }
 
         // remove session_id from URL to clean up
@@ -91,10 +106,10 @@ export default function DashboardHome() {
       const subRes = await fetch("/api/subscription/status", {
         headers: { Authorization: `Bearer ${token}` },
       });
-      
+
       let subscriptionStatus: SubscriptionStatus = "FREE";
       let subscriptionEndsAt: string | undefined = undefined;
-      
+
       if (subRes.ok) {
         const subData = await subRes.json();
         if (isSubscriptionStatus(subData.status)) {
@@ -115,22 +130,24 @@ export default function DashboardHome() {
         const jobsData = await jobsRes.json();
         const jobs = jobsData.jobs || [];
         stats.total = jobs.length;
-        stats.published = jobs.filter((j: any) => j.status === "PUBLISHED").length;
+        stats.published = jobs.filter(
+          (j: any) => j.status === "PUBLISHED"
+        ).length;
         stats.draft = jobs.filter((j: any) => j.status === "DRAFT").length;
       }
 
       // Fetch user info (assuming from JWT)
       let payload: UserData | null = null;
       try {
-        const base64Url = token.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const base64Url = token.split(".")[1];
+        const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
         const jsonPayload = decodeURIComponent(
           atob(base64)
-            .split('')
+            .split("")
             .map(function (c) {
-              return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+              return "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2);
             })
-            .join('')
+            .join("")
         );
         const jwtPayload = JSON.parse(jsonPayload);
         payload = {
@@ -183,8 +200,20 @@ export default function DashboardHome() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-center gap-2">
               <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                <circle
+                  className="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                  fill="none"
+                ></circle>
+                <path
+                  className="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                ></path>
               </svg>
               <span>Loading dashboard...</span>
             </div>
@@ -199,7 +228,9 @@ export default function DashboardHome() {
       <div className="min-h-screen flex items-center justify-center bg-muted p-4">
         <Alert variant="destructive" className="max-w-md">
           <AlertTitle>Error</AlertTitle>
-          <AlertDescription>{error || "Failed to load user data"}</AlertDescription>
+          <AlertDescription>
+            {error || "Failed to load user data"}
+          </AlertDescription>
         </Alert>
       </div>
     );
@@ -222,8 +253,12 @@ export default function DashboardHome() {
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <Badge variant={getRoleBadgeVariant(user.role)}>{user.role}</Badge>
-              <Badge variant={getSubscriptionBadgeVariant(user.subscriptionStatus)}>
+              <Badge variant={getRoleBadgeVariant(user.role)}>
+                {user.role}
+              </Badge>
+              <Badge
+                variant={getSubscriptionBadgeVariant(user.subscriptionStatus)}
+              >
                 {user.subscriptionStatus}
               </Badge>
               <Button variant="ghost" size="sm" onClick={handleLogout}>
@@ -240,8 +275,12 @@ export default function DashboardHome() {
           <Alert variant="destructive" className="mb-6">
             <AlertTitle>Subscription Expired</AlertTitle>
             <AlertDescription>
-              Your subscription has expired. Please renew to continue publishing jobs.
-              <Link href="/onboarding/subscription" className="ml-2 underline font-medium">
+              Your subscription has expired. Please renew to continue publishing
+              jobs.
+              <Link
+                href="/onboarding/subscription"
+                className="ml-2 underline font-medium"
+              >
                 Renew Now
               </Link>
             </AlertDescription>
@@ -252,8 +291,12 @@ export default function DashboardHome() {
           <Alert variant="warning" className="mb-6">
             <AlertTitle>Free Plan</AlertTitle>
             <AlertDescription>
-              You're on the free plan. Upgrade to publish jobs and unlock all features.
-              <Link href="/onboarding/subscription" className="ml-2 underline font-medium">
+              You're on the free plan. Upgrade to publish jobs and unlock all
+              features.
+              <Link
+                href="/onboarding/subscription"
+                className="ml-2 underline font-medium"
+              >
                 Upgrade Now
               </Link>
             </AlertDescription>
@@ -277,19 +320,21 @@ export default function DashboardHome() {
           <Card>
             <CardHeader className="pb-3">
               <CardDescription>Published</CardDescription>
-              <CardTitle className="text-4xl text-green-600">{jobStats.published}</CardTitle>
+              <CardTitle className="text-4xl text-green-600">
+                {jobStats.published}
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-muted-foreground">
-                Live on job board
-              </p>
+              <p className="text-xs text-muted-foreground">Live on job board</p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="pb-3">
               <CardDescription>Drafts</CardDescription>
-              <CardTitle className="text-4xl text-yellow-600">{jobStats.draft}</CardTitle>
+              <CardTitle className="text-4xl text-yellow-600">
+                {jobStats.draft}
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">
@@ -305,14 +350,22 @@ export default function DashboardHome() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                  />
                 </svg>
                 Manage Jobs
               </CardTitle>
-              <CardDescription>
-                View and edit your job postings
-              </CardDescription>
+              <CardDescription>View and edit your job postings</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               <Link href="/dashboard/jobs">
@@ -321,9 +374,17 @@ export default function DashboardHome() {
                 </Button>
               </Link>
               {canCreateJobs ? (
-                <Link href={isFreeUser || isExpired ? "/dashboard/jobs/demo" : "/dashboard/jobs/new"}>
+                <Link
+                  href={
+                    isFreeUser || isExpired
+                      ? "/dashboard/jobs/demo"
+                      : "/dashboard/jobs/new"
+                  }
+                >
                   <Button className="w-full" variant="secondary">
-                    {isFreeUser || isExpired ? "Create Demo Job (Free)" : "Create New Job"}
+                    {isFreeUser || isExpired
+                      ? "Create Demo Job (Free)"
+                      : "Create New Job"}
                   </Button>
                 </Link>
               ) : (
@@ -338,9 +399,24 @@ export default function DashboardHome() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                  />
                 </svg>
                 Public Job Board
               </CardTitle>
@@ -361,8 +437,18 @@ export default function DashboardHome() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
+                  />
                 </svg>
                 Subscription
               </CardTitle>
@@ -376,19 +462,26 @@ export default function DashboardHome() {
                   <div className="text-sm space-y-1 mb-3">
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Status:</span>
-                      <span className="font-medium">{user.subscriptionStatus}</span>
+                      <span className="font-medium">
+                        {user.subscriptionStatus}
+                      </span>
                     </div>
                     {user.subscriptionEndsAt && (
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Ends:</span>
                         <span className="font-medium text-sm">
-                          {new Date(user.subscriptionEndsAt).toLocaleDateString()}
+                          {new Date(
+                            user.subscriptionEndsAt
+                          ).toLocaleDateString()}
                         </span>
                       </div>
                     )}
                   </div>
                   <Link href="/onboarding/subscription">
-                    <Button className="w-full" variant={isFreeUser ? "default" : "outline"}>
+                    <Button
+                      className="w-full"
+                      variant={isFreeUser ? "default" : "outline"}
+                    >
                       {isFreeUser ? "Upgrade Plan" : "Manage Subscription"}
                     </Button>
                   </Link>
@@ -406,15 +499,28 @@ export default function DashboardHome() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <svg
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+                    />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                    />
                   </svg>
                   Admin Settings
                 </CardTitle>
-                <CardDescription>
-                  Organization configuration
-                </CardDescription>
+                <CardDescription>Organization configuration</CardDescription>
               </CardHeader>
               <CardContent>
                 <Button className="w-full" variant="outline" disabled>
@@ -426,39 +532,55 @@ export default function DashboardHome() {
 
           {/* Applications Card */}
           {user.role === "ADMIN" && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-                Team
-              </CardTitle>
-              <CardDescription>
-                View/Manage team members
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Link href="/dashboard/team">
-              <Button className="w-full" variant="default">
-                View Team
-              </Button>
-              </Link>
-            </CardContent>
-          </Card>
-        )}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <svg
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+                    />
+                  </svg>
+                  Team
+                </CardTitle>
+                <CardDescription>View/Manage team members</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Link href="/dashboard/team">
+                  <Button className="w-full" variant="default">
+                    View Team
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          )}
           {/* Help & Support */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
                 </svg>
                 Help & Support
               </CardTitle>
-              <CardDescription>
-                Get help and documentation
-              </CardDescription>
+              <CardDescription>Get help and documentation</CardDescription>
             </CardHeader>
             <CardContent>
               <Button className="w-full" variant="outline" disabled>
@@ -481,20 +603,52 @@ export default function DashboardHome() {
               {user.role === "ADMIN" && (
                 <>
                   <div className="flex items-start gap-2">
-                    <svg className="h-5 w-5 text-green-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    <svg
+                      className="h-5 w-5 text-green-600 mt-0.5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M5 13l4 4L19 7"
+                      />
                     </svg>
-                    <span>Full access to create, edit, publish, and delete jobs</span>
+                    <span>
+                      Full access to create, edit, publish, and delete jobs
+                    </span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <svg className="h-5 w-5 text-green-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    <svg
+                      className="h-5 w-5 text-green-600 mt-0.5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M5 13l4 4L19 7"
+                      />
                     </svg>
                     <span>Manage organization subscription and billing</span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <svg className="h-5 w-5 text-green-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    <svg
+                      className="h-5 w-5 text-green-600 mt-0.5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M5 13l4 4L19 7"
+                      />
                     </svg>
                     <span>Add or remove team members</span>
                   </div>
@@ -503,14 +657,34 @@ export default function DashboardHome() {
               {user.role === "EDITOR" && (
                 <>
                   <div className="flex items-start gap-2">
-                    <svg className="h-5 w-5 text-green-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    <svg
+                      className="h-5 w-5 text-green-600 mt-0.5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M5 13l4 4L19 7"
+                      />
                     </svg>
                     <span>Create and edit job postings (saved as drafts)</span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <svg className="h-5 w-5 text-yellow-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    <svg
+                      className="h-5 w-5 text-yellow-600 mt-0.5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M6 18L18 6M6 6l12 12"
+                      />
                     </svg>
                     <span>Cannot publish jobs (requires admin approval)</span>
                   </div>
@@ -519,20 +693,50 @@ export default function DashboardHome() {
               {user.role === "VIEWER" && (
                 <>
                   <div className="flex items-start gap-2">
-                    <svg className="h-5 w-5 text-green-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    <svg
+                      className="h-5 w-5 text-green-600 mt-0.5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M5 13l4 4L19 7"
+                      />
                     </svg>
                     <span>View job postings and applications</span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <svg className="h-5 w-5 text-yellow-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    <svg
+                      className="h-5 w-5 text-yellow-600 mt-0.5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M6 18L18 6M6 6l12 12"
+                      />
                     </svg>
                     <span>Cannot create or edit jobs</span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <svg className="h-5 w-5 text-yellow-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    <svg
+                      className="h-5 w-5 text-yellow-600 mt-0.5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M6 18L18 6M6 6l12 12"
+                      />
                     </svg>
                     <span>Read-only access to dashboard data</span>
                   </div>

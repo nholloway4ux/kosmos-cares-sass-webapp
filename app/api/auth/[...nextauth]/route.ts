@@ -42,12 +42,12 @@ const handler = NextAuth({
 
         const isValid = await bcrypt.compare(
           credentials.password,
-          user.password_hash
+          user.passwordHash
         );
 
         if (!isValid) return null;
 
-        return { id: user.user_id, email: user.email, role: user.role };
+        return { id: user.id, email: user.email, role: user.role };
       },
     }),
   ],

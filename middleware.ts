@@ -41,9 +41,15 @@ export async function middleware(request: NextRequest) {
 
     // Debug info (short, non-secret): log whether we used NextAuth or cookie and token length
     try {
-      const source = rawNextAuthToken ? "nextauth-raw" : hasJwtCookie ? "jwt-cookie" : "token-object";
+      const source = rawNextAuthToken
+        ? "nextauth-raw"
+        : hasJwtCookie
+          ? "jwt-cookie"
+          : "token-object";
       const len = authHeaderValue ? String(authHeaderValue).length : 0;
-      console.log(`[middleware] auth source=${source} tokenLength=${len} path=${request.nextUrl.pathname}`);
+      console.log(
+        `[middleware] auth source=${source} tokenLength=${len} path=${request.nextUrl.pathname}`
+      );
     } catch {}
 
     if (!authHeaderValue) {
@@ -52,11 +58,14 @@ export async function middleware(request: NextRequest) {
     }
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/subscription/status`, {
-        headers: {
-          Authorization: `Bearer ${authHeaderValue}`,
-        },
-      });
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_APP_URL}/api/subscription/status`,
+        {
+          headers: {
+            Authorization: `Bearer ${authHeaderValue}`,
+          },
+        }
+      );
 
       // If subscription/status returns 401, let user be redirected to login
       if (response.status === 401) {
@@ -67,13 +76,24 @@ export async function middleware(request: NextRequest) {
         const { status } = await response.json();
 
         // If subscription is FREE and user is not on allowed free pages
-        if (status === "FREE" && !request.nextUrl.pathname.startsWith("/dashboard/free")) {
+        if (
+          status === "FREE" &&
+          !request.nextUrl.pathname.startsWith("/dashboard/free")
+        ) {
           // Allow access to home and demo pages for free users
-          const allowedFreePages = ["/dashboard/home", "/dashboard/jobs", "/dashboard/jobs/demo"];
-          const isAllowed = allowedFreePages.some(page => request.nextUrl.pathname.startsWith(page));
-          
+          const allowedFreePages = [
+            "/dashboard/home",
+            "/dashboard/jobs",
+            "/dashboard/jobs/demo",
+          ];
+          const isAllowed = allowedFreePages.some((page) =>
+            request.nextUrl.pathname.startsWith(page)
+          );
+
           if (!isAllowed) {
-            return NextResponse.redirect(new URL("/onboarding/subscription", request.url));
+            return NextResponse.redirect(
+              new URL("/onboarding/subscription", request.url)
+            );
           }
         }
       }

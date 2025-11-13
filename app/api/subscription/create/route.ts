@@ -28,11 +28,17 @@ export async function POST(req: Request) {
     const seatCount = Math.max(1, Math.floor(Number(body?.seatCount ?? 1)));
 
     if (Number.isNaN(seatCount) || seatCount < 1 || seatCount > 1000) {
-      return NextResponse.json({ error: "Invalid seatCount (1..1000)" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid seatCount (1..1000)" },
+        { status: 400 }
+      );
     }
 
     if (!planId || !PLAN_PRICES[planId]) {
-      return NextResponse.json({ error: "Invalid subscription plan selected" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid subscription plan selected" },
+        { status: 400 }
+      );
     }
 
     const organization = await prisma.organization.findUnique({
@@ -45,12 +51,22 @@ export async function POST(req: Request) {
     });
 
     if (!organization || !organization.users.length) {
-      return NextResponse.json({ error: "Organization not found" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Organization not found" },
+        { status: 404 }
+      );
     }
 
     const user = organization.users[0];
 
-    console.log("[subscription/create] Creating checkout for org:", organization.id, "plan:", planId, "seats:", seatCount);
+    console.log(
+      "[subscription/create] Creating checkout for org:",
+      organization.id,
+      "plan:",
+      planId,
+      "seats:",
+      seatCount
+    );
 
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "subscription",
@@ -78,12 +94,18 @@ export async function POST(req: Request) {
       },
     });
 
-    console.log("[subscription/create] Checkout session created:", checkoutSession.id);
+    console.log(
+      "[subscription/create] Checkout session created:",
+      checkoutSession.id
+    );
     return NextResponse.json({ url: checkoutSession.url });
   } catch (error: any) {
     console.error("Subscription creation error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to create subscription. Please try again." },
+      {
+        error:
+          error.message || "Failed to create subscription. Please try again.",
+      },
       { status: 500 }
     );
   }

@@ -1,11 +1,32 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/mailer";
 
-export async function POST(req: Request, { params }: { params: { slug: string } }) {
-  const { slug } = params;
+type ParamsMaybe = { slug: string } | undefined;
+
+/**
+ * POST /api/public/jobs/[slug]/apply
+ *
+ * Accepts multipart/form-data with fields: name, email, phone, resume (file).
+ * Sends an application email to job.recruiterEmail (or fallbacks).
+ */
+export async function POST(req: NextRequest, context: { params?: unknown }) {
+  // Normalize context.params which sometimes is a Promise in Next's types during build.
+  // Use unknown and Promise.resolve to avoid 'any' and to be robust to both shapes.
+  const rawParams = context?.params;
+  const resolved = await Promise.resolve(rawParams);
+  const params = (resolved as ParamsMaybe) ?? undefined;
+  const slug = params?.slug;
+
+  if (!slug) {
+    return NextResponse.json({ error: "Missing slug" }, { status: 400 });
+  }
+
   // find job and include organization so we can get fallback email if needed
-  const job = await prisma.job.findUnique({ where: { slug }, include: { organization: true } });
+  const job = await prisma.job.findUnique({
+    where: { slug },
+    include: { organization: true },
+  });
   if (!job || job.status !== "PUBLISHED") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
@@ -21,7 +42,15 @@ export async function POST(req: Request, { params }: { params: { slug: string } 
   const attachments: Array<{ filename: string; content: Buffer | string }> = [];
   if (resume && typeof resume.arrayBuffer === "function") {
     const buffer = Buffer.from(await resume.arrayBuffer());
-    attachments.push({ filename: (resume as any).name || "resume", content: buffer });
+
+    // safely read filename from File
+    const filename =
+      typeof (resume as File).name === "string" &&
+      (resume as File).name.length > 0
+        ? (resume as File).name
+        : "resume";
+
+    attachments.push({ filename, content: buffer });
   }
 
   const html = `
@@ -48,7 +77,10 @@ export async function POST(req: Request, { params }: { params: { slug: string } 
   } catch (err) {
     console.error("Failed to send application email:", err);
     // don't reveal internal error to client
-    return NextResponse.json({ error: "Failed to send application" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to send application" },
+      { status: 500 }
+    );
   }
 
   // Important: do NOT persist candidate data unless you intend to store applications

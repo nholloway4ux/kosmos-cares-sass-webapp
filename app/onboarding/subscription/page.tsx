@@ -24,8 +24,8 @@ const plans: PlanType[] = [
       "Up to 5 active job postings",
       "Basic job listing features",
       "Email support",
-      "Basic analytics"
-    ]
+      "Basic analytics",
+    ],
   },
   {
     id: "professional",
@@ -37,8 +37,8 @@ const plans: PlanType[] = [
       "Advanced job listing features",
       "Priority support",
       "Advanced analytics",
-      "Custom branding"
-    ]
+      "Custom branding",
+    ],
   },
   {
     id: "enterprise",
@@ -52,9 +52,9 @@ const plans: PlanType[] = [
       "Full analytics suite",
       "Custom branding",
       "API access",
-      "Dedicated account manager"
-    ]
-  }
+      "Dedicated account manager",
+    ],
+  },
 ];
 
 /** Safely decode a JWT payload. Returns parsed payload or null. */
@@ -132,10 +132,16 @@ export default function SubscriptionPage() {
       } else {
         throw new Error("No checkout URL received");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === "string"
+            ? err
+            : "Failed to create subscription. Please try again.";
       console.error("Subscription error:", err);
-      toast?.error?.(err?.message || "Failed to create subscription. Please try again.");
-      if (err?.message?.includes("Unauthorized")) {
+      toast?.error?.(message);
+      if (message.includes("Unauthorized")) {
         localStorage.removeItem("jwt");
         router.push("/login");
       }
@@ -150,9 +156,12 @@ export default function SubscriptionPage() {
     <div className="min-h-screen bg-muted p-8">
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-12">
-          <h1 className="text-3xl font-bold mb-4">Choose your subscription plan</h1>
+          <h1 className="text-3xl font-bold mb-4">
+            Choose your subscription plan
+          </h1>
           <p className="text-muted-foreground">
-            Select the plan that best fits your needs. You can upgrade or downgrade at any time.
+            Select the plan that best fits your needs. You can upgrade or
+            downgrade at any time.
           </p>
         </div>
 
@@ -169,7 +178,9 @@ export default function SubscriptionPage() {
                     <span>{plan.name}</span>
                     <span className="text-2xl font-bold">
                       ${plan.price}
-                      <span className="text-sm font-normal text-muted-foreground">/mo</span>
+                      <span className="text-sm font-normal text-muted-foreground">
+                        /mo
+                      </span>
                     </span>
                   </div>
                 </CardTitle>
@@ -178,7 +189,12 @@ export default function SubscriptionPage() {
                 <ul className="space-y-3">
                   {plan.features.map((feature, index) => (
                     <li key={index} className="flex items-center">
-                      <svg className="w-4 h-4 mr-2 text-green-500" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                      <svg
+                        className="w-4 h-4 mr-2 text-green-500"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                      >
                         <path d="M5 13l4 4L19 7"></path>
                       </svg>
                       {feature}

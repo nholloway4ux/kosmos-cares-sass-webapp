@@ -8,12 +8,20 @@ export async function GET(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.replace(/^Bearer\s+/i, "");
   const payload = verifyToken(token);
-  if (!payload) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!payload)
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const jobs = await prisma.job.findMany({
     where: { organizationId: payload.organizationId },
     orderBy: { createdAt: "desc" },
-    select: { id: true, title: true, slug: true, status: true, createdAt: true, recruiterEmail: true },
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      status: true,
+      createdAt: true,
+      recruiterEmail: true,
+    },
   });
 
   return NextResponse.json({ jobs });
@@ -23,13 +31,17 @@ export async function POST(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.replace(/^Bearer\s+/i, "");
   const payload = verifyToken(token);
-  if (!payload) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!payload)
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
   const { title, description, location, requirements, recruiterEmail } = body;
 
   if (!title || !description) {
-    return NextResponse.json({ error: "Title and description are required" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Title and description are required" },
+      { status: 400 }
+    );
   }
 
   // Determine job status based on user role and subscription
@@ -38,7 +50,10 @@ export async function POST(req: Request) {
   });
 
   if (!organization) {
-    return NextResponse.json({ error: "Organization not found" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Organization not found" },
+      { status: 404 }
+    );
   }
 
   let finalStatus: JobStatus = JobStatus.DRAFT;

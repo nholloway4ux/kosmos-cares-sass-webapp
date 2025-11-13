@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/app/lib/auth";
 
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(
+  req: Request,
+  { params }: { params: { id: string } }
+) {
   try {
     const auth = req.headers.get("authorization") ?? "";
     const token = auth.replace(/^Bearer\s+/i, "");
@@ -21,7 +24,10 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
     }
 
     if (user.role === "ADMIN") {
-      return NextResponse.json({ error: "Cannot remove admin" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Cannot remove admin" },
+        { status: 400 }
+      );
     }
 
     await prisma.user.delete({ where: { id } });
@@ -29,6 +35,9 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Remove member error:", error);
-    return NextResponse.json({ error: "Failed to remove member" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to remove member" },
+      { status: 500 }
+    );
   }
 }

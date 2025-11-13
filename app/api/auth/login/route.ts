@@ -22,16 +22,26 @@ export async function POST(req: Request) {
 
     if (!user) {
       console.log("[LOGIN] No user found for email:", email);
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Invalid credentials" },
+        { status: 401 }
+      );
     }
 
-    console.log("[LOGIN] User found:", { id: user.id, email: user.email, organizationId: user.organizationId });
+    console.log("[LOGIN] User found:", {
+      id: user.id,
+      email: user.email,
+      organizationId: user.organizationId,
+    });
 
     const ok = await bcrypt.compare(password, user.passwordHash);
     console.log("[LOGIN] Password comparison result for", email, ":", ok);
 
     if (!ok) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Invalid credentials" },
+        { status: 401 }
+      );
     }
 
     const tokenPayload = {
@@ -43,7 +53,10 @@ export async function POST(req: Request) {
 
     const token = signToken(tokenPayload);
 
-    console.log("[LOGIN] Token generated (first 32 chars):", token?.slice(0, 32));
+    console.log(
+      "[LOGIN] Token generated (first 32 chars):",
+      token?.slice(0, 32)
+    );
 
     const organizationSlug = user.organization?.subdomain ?? null;
 
@@ -64,7 +77,9 @@ export async function POST(req: Request) {
     return res;
   } catch (err) {
     console.error("Login error:", err);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
   }
 }
-

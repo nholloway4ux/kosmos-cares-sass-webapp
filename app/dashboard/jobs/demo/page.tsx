@@ -3,7 +3,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Link from "next/link";
 
@@ -31,8 +37,8 @@ export default function DemoJobPage() {
           <Alert variant="warning">
             <AlertTitle>Demo Preview Mode</AlertTitle>
             <AlertDescription>
-              This is a preview of how your job posting would appear. 
-              Upgrade your subscription to publish real job listings.
+              This is a preview of how your job posting would appear. Upgrade
+              your subscription to publish real job listings.
             </AlertDescription>
           </Alert>
 
@@ -85,17 +91,24 @@ export default function DemoJobPage() {
               <Alert>
                 <AlertTitle>Want to publish this for real?</AlertTitle>
                 <AlertDescription>
-                  <Link href="/onboarding/subscription" className="underline font-medium">
+                  <Link
+                    href="/onboarding/subscription"
+                    className="underline font-medium"
+                  >
                     Upgrade your subscription
-                  </Link>
-                  {" "}to create and publish real job listings that accept applications.
+                  </Link>{" "}
+                  to create and publish real job listings that accept
+                  applications.
                 </AlertDescription>
               </Alert>
             </CardContent>
           </Card>
 
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => router.push("/dashboard/home")}>
+            <Button
+              variant="outline"
+              onClick={() => router.push("/dashboard/home")}
+            >
               Back to Dashboard
             </Button>
             <Link href="/onboarding/subscription">
@@ -113,7 +126,8 @@ export default function DemoJobPage() {
         <Alert variant="warning">
           <AlertTitle>Demo Mode</AlertTitle>
           <AlertDescription>
-            Create a demo job posting to see how it works. Upgrade to publish real jobs.
+            Create a demo job posting to see how it works. Upgrade to publish
+            real jobs.
           </AlertDescription>
         </Alert>
 
@@ -127,7 +141,9 @@ export default function DemoJobPage() {
           <CardContent>
             <form onSubmit={handlePreview} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-2">Job Title *</label>
+                <label className="block text-sm font-medium mb-2">
+                  Job Title *
+                </label>
                 <Input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -137,7 +153,9 @@ export default function DemoJobPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-2">Location *</label>
+                <label className="block text-sm font-medium mb-2">
+                  Location *
+                </label>
                 <Input
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
@@ -147,7 +165,9 @@ export default function DemoJobPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-2">Job Description *</label>
+                <label className="block text-sm font-medium mb-2">
+                  Job Description *
+                </label>
                 <textarea
                   className="w-full border rounded p-3 min-h-[200px]"
                   value={description}
@@ -158,7 +178,9 @@ export default function DemoJobPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-2">Requirements</label>
+                <label className="block text-sm font-medium mb-2">
+                  Requirements
+                </label>
                 <textarea
                   className="w-full border rounded p-3 min-h-[150px]"
                   value={requirements}

@@ -10,9 +10,14 @@ export default function JobsPage() {
 
   useEffect(() => {
     const token = localStorage.getItem("jwt");
-    if (!token) { setError("Not authenticated"); return; }
+    if (!token) {
+      setError("Not authenticated");
+      return;
+    }
     fetch("/api/public/jobs", { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.json()).then(d => setJobs(d.jobs || [])).catch(()=>setError("Failed to load"));
+      .then((r) => r.json())
+      .then((d) => setJobs(d.jobs || []))
+      .catch(() => setError("Failed to load"));
   }, []);
 
   return (
@@ -24,20 +29,35 @@ export default function JobsPage() {
             <Link href="/dashboard/team">
               <Button variant="outline">Team</Button>
             </Link>
-            <Link href="/dashboard/jobs/new"><Button>Create job</Button></Link>
+            <Link href="/dashboard/jobs/new">
+              <Button>Create job</Button>
+            </Link>
           </div>
         </div>
 
         {error && <p className="text-red-600">{error}</p>}
 
         <div className="space-y-3">
-          {jobs.map(j => (
+          {jobs.map((j) => (
             <Card key={j.id}>
-              <CardHeader><CardTitle>{j.title}</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle>{j.title}</CardTitle>
+              </CardHeader>
               <CardContent>
                 <div className="text-sm">Status: {j.status}</div>
-                <div className="text-sm">Created: {new Date(j.createdAt).toLocaleString()}</div>
-                <div className="mt-2"><a href={`/jobs/${j.slug}`} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">Public listing</a></div>
+                <div className="text-sm">
+                  Created: {new Date(j.createdAt).toLocaleString()}
+                </div>
+                <div className="mt-2">
+                  <a
+                    href={`/jobs/${j.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-blue-600 hover:underline"
+                  >
+                    Public listing
+                  </a>
+                </div>
               </CardContent>
             </Card>
           ))}

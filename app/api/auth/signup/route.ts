@@ -17,13 +17,19 @@ export async function POST(req: Request) {
     });
 
     if (existingOrg) {
-      return NextResponse.json({ error: "Subdomain already taken" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Subdomain already taken" },
+        { status: 400 }
+      );
     }
 
     // Check if user with email already exists
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
-      return NextResponse.json({ error: "Email already registered" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Email already registered" },
+        { status: 400 }
+      );
     }
 
     // Hash password
@@ -86,6 +92,9 @@ export async function POST(req: Request) {
     return res;
   } catch (error) {
     console.error("Signup error:", error);
-    return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Something went wrong" },
+      { status: 500 }
+    );
   }
 }

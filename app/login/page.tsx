@@ -22,7 +22,8 @@ export default function LoginPage() {
       return;
     }
 
-    (window as any).__turnstileCallback = (token: string) => setCaptchaToken(token);
+    (window as any).__turnstileCallback = (token: string) =>
+      setCaptchaToken(token);
     if (!document.querySelector("#cf-turnstile-script")) {
       const s = document.createElement("script");
       s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
@@ -35,11 +36,17 @@ export default function LoginPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!captchaToken) { setError("Please complete the captcha."); return; }
+    if (!captchaToken) {
+      setError("Please complete the captcha.");
+      return;
+    }
     setLoading(true);
 
     // Debug: attempt to submit
-    console.log("[LOGIN-CLIENT] submitting", { email, captchaTokenPresent: !!captchaToken });
+    console.log("[LOGIN-CLIENT] submitting", {
+      email,
+      captchaTokenPresent: !!captchaToken,
+    });
 
     const res = await fetch("/api/auth/login", {
       method: "POST",
@@ -61,13 +68,16 @@ export default function LoginPage() {
     // Debug: response from server
     console.log("[LOGIN-CLIENT] response status:", res.status, "body:", data);
 
-    if (!res.ok) { 
+    if (!res.ok) {
       console.log("[LOGIN-CLIENT] login failed:", data?.error);
-      setError(data?.error ?? "Login failed"); 
-      return; 
+      setError(data?.error ?? "Login failed");
+      return;
     }
 
-    console.log("[LOGIN-CLIENT] received token (first 32 chars):", data?.token?.slice(0, 32));
+    console.log(
+      "[LOGIN-CLIENT] received token (first 32 chars):",
+      data?.token?.slice(0, 32)
+    );
     // keep client-side token for API calls that use Authorization header
     localStorage.setItem("jwt", data.token);
     // replace history entry so Back doesn't go back to login
@@ -77,16 +87,65 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted p-4">
       <Card className="w-full max-w-sm">
-        <CardHeader><CardTitle>HR Login</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>HR Login</CardTitle>
+        </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
-            <Input value={email} onChange={(e)=>setEmail(e.target.value)} placeholder="Email" disabled={loading} />
-            <Input type="password" value={password} onChange={(e)=>setPassword(e.target.value)} placeholder="Password" disabled={loading} />
-            <div className="text-right"><Link href="/forgot-password" className="text-sm hover:underline">Forgot password?</Link></div>
-            <div className="cf-turnstile" data-sitekey={process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY} data-callback="__turnstileCallback" />
+            <Input
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email"
+              disabled={loading}
+            />
+            <Input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password"
+              disabled={loading}
+            />
+            <div className="text-right">
+              <Link href="/forgot-password" className="text-sm hover:underline">
+                Forgot password?
+              </Link>
+            </div>
+            <div
+              className="cf-turnstile"
+              data-sitekey={process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY}
+              data-callback="__turnstileCallback"
+            />
             {error && <p className="text-red-600 text-sm">{error}</p>}
-            <Button type="submit" className="w-full" disabled={!captchaToken || loading}>
-              {loading ? (<><svg className="animate-spin h-4 w-4 mr-2" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>Signing in...</>) : "Sign in"}
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={!captchaToken || loading}
+            >
+              {loading ? (
+                <>
+                  <svg
+                    className="animate-spin h-4 w-4 mr-2"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    ></circle>
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                    ></path>
+                  </svg>
+                  Signing in...
+                </>
+              ) : (
+                "Sign in"
+              )}
             </Button>
           </form>
         </CardContent>

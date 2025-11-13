@@ -20,8 +20,17 @@ export default function NewJob() {
     if (!token) return setError("Not authenticated");
     const res = await fetch("/api/jobs", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ title, description, location, recruiterEmail, status }),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        title,
+        description,
+        location,
+        recruiterEmail,
+        status,
+      }),
     });
     const data = await res.json();
     if (!res.ok) return setError(data?.error ?? "Failed");
@@ -31,17 +40,42 @@ export default function NewJob() {
   return (
     <div className="min-h-screen p-4 bg-muted flex items-start justify-center">
       <Card className="w-full max-w-2xl">
-        <CardHeader><CardTitle>New Job</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>New Job</CardTitle>
+        </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
-            <Input value={title} onChange={(e)=>setTitle(e.target.value)} placeholder="Job Title" required />
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Job Title"
+              required
+            />
             <label className="block text-sm">Description (HTML allowed)</label>
-            <textarea className="w-full border rounded p-2" value={description} onChange={(e)=>setDescription(e.target.value)} rows={8} />
-            <Input value={location} onChange={(e)=>setLocation(e.target.value)} placeholder="Location" />
-            <Input value={recruiterEmail} onChange={(e)=>setRecruiterEmail(e.target.value)} placeholder="Recruiter email" required />
+            <textarea
+              className="w-full border rounded p-2"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={8}
+            />
+            <Input
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="Location"
+            />
+            <Input
+              value={recruiterEmail}
+              onChange={(e) => setRecruiterEmail(e.target.value)}
+              placeholder="Recruiter email"
+              required
+            />
             <div>
               <label className="block text-sm mb-1">Status</label>
-              <select value={status} onChange={(e)=>setStatus(e.target.value)} className="border rounded p-2">
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="border rounded p-2"
+              >
                 <option value="DRAFT">Draft</option>
                 <option value="PENDING_REVIEW">Pending review</option>
                 <option value="PUBLISHED">Published</option>

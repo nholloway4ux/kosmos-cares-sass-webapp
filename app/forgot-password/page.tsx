@@ -6,7 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<null | "idle" | "sent" | "error">("idle");
+  const [status, setStatus] = useState<null | "idle" | "sent" | "error">(
+    "idle"
+  );
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -38,8 +40,12 @@ export default function ForgotPasswordPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
-              <Button type="submit" className="w-full">Send reset link</Button>
-              {status === "error" && <p className="text-sm text-red-600">Error sending email.</p>}
+              <Button type="submit" className="w-full">
+                Send reset link
+              </Button>
+              {status === "error" && (
+                <p className="text-sm text-red-600">Error sending email.</p>
+              )}
             </form>
           )}
         </CardContent>

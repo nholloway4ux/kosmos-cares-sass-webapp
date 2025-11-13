@@ -107,7 +107,9 @@ export default function TeamManagementPage() {
     return (
       <div className="min-h-screen p-4 bg-muted">
         <Alert variant="destructive">
-          <AlertDescription>Only admins can access team management.</AlertDescription>
+          <AlertDescription>
+            Only admins can access team management.
+          </AlertDescription>
         </Alert>
       </div>
     );
@@ -118,7 +120,10 @@ export default function TeamManagementPage() {
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold">Team Management</h1>
-          <Button variant="outline" onClick={() => router.push("/dashboard/home")}>
+          <Button
+            variant="outline"
+            onClick={() => router.push("/dashboard/home")}
+          >
             Back to Dashboard
           </Button>
         </div>
@@ -132,7 +137,9 @@ export default function TeamManagementPage() {
             <form onSubmit={inviteMember} className="space-y-4">
               <div className="grid md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium mb-1">Email Address</label>
+                  <label className="block text-sm font-medium mb-1">
+                    Email Address
+                  </label>
                   <Input
                     type="email"
                     value={newEmail}
@@ -145,7 +152,9 @@ export default function TeamManagementPage() {
                   <label className="block text-sm font-medium mb-1">Role</label>
                   <select
                     value={newRole}
-                    onChange={(e) => setNewRole(e.target.value as "EDITOR" | "VIEWER")}
+                    onChange={(e) =>
+                      setNewRole(e.target.value as "EDITOR" | "VIEWER")
+                    }
                     className="w-full border rounded p-2"
                   >
                     <option value="EDITOR">Editor</option>
@@ -180,7 +189,15 @@ export default function TeamManagementPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant={member.role === "ADMIN" ? "default" : member.role === "EDITOR" ? "secondary" : "outline"}>
+                    <Badge
+                      variant={
+                        member.role === "ADMIN"
+                          ? "default"
+                          : member.role === "EDITOR"
+                            ? "secondary"
+                            : "outline"
+                      }
+                    >
                       {member.role}
                     </Badge>
                     {member.role !== "ADMIN" && (

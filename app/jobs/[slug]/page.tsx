@@ -59,7 +59,10 @@ export default function PublicJobPage() {
     fd.append("phone", phone);
     if (resume) fd.append("resume", resume, resume.name);
 
-    const res = await fetch(`/api/public/jobs/${slug}/apply`, { method: "POST", body: fd });
+    const res = await fetch(`/api/public/jobs/${slug}/apply`, {
+      method: "POST",
+      body: fd,
+    });
     if (res.ok) setStatus("sent");
     else setStatus("error");
   }
@@ -80,7 +83,9 @@ export default function PublicJobPage() {
     );
   }
 
-  const benefits = job.benefits ? job.benefits.split(",").map(b => b.trim()) : [];
+  const benefits = job.benefits
+    ? job.benefits.split(",").map((b) => b.trim())
+    : [];
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -100,22 +105,57 @@ export default function PublicJobPage() {
           <h1 className="text-4xl md:text-5xl font-bold mb-4">{job.title}</h1>
           <div className="flex flex-wrap gap-4 text-lg">
             <span className="flex items-center gap-2">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                />
               </svg>
               {job.organization?.name}
             </span>
             <span className="flex items-center gap-2">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
+                />
               </svg>
               {job.location}
             </span>
             {job.salary && (
               <span className="flex items-center gap-2">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <svg
+                  className="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
                 </svg>
                 {job.salary}
               </span>
@@ -134,7 +174,10 @@ export default function PublicJobPage() {
                 <CardTitle>About the Role</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="prose max-w-none" dangerouslySetInnerHTML={{ __html: job.description }} />
+                <div
+                  className="prose max-w-none"
+                  dangerouslySetInnerHTML={{ __html: job.description }}
+                />
               </CardContent>
             </Card>
 
@@ -190,8 +233,18 @@ export default function PublicJobPage() {
                   <div className="grid md:grid-cols-2 gap-4">
                     {benefits.map((benefit, idx) => (
                       <div key={idx} className="flex items-center gap-2">
-                        <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                        <svg
+                          className="w-5 h-5 text-green-600"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M5 13l4 4L19 7"
+                          />
                         </svg>
                         <span>{benefit}</span>
                       </div>
@@ -222,7 +275,9 @@ export default function PublicJobPage() {
                     {job.companySize && (
                       <div>
                         <p className="text-muted-foreground">Company Size</p>
-                        <p className="font-medium">{job.companySize} employees</p>
+                        <p className="font-medium">
+                          {job.companySize} employees
+                        </p>
                       </div>
                     )}
                     {job.founded && (
@@ -234,7 +289,12 @@ export default function PublicJobPage() {
                     {job.website && (
                       <div>
                         <p className="text-muted-foreground">Website</p>
-                        <a href={job.website} target="_blank" rel="noopener noreferrer" className="font-medium text-blue-600 hover:underline">
+                        <a
+                          href={job.website}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-blue-600 hover:underline"
+                        >
                           Visit
                         </a>
                       </div>
@@ -256,12 +316,16 @@ export default function PublicJobPage() {
                   {status === "sent" ? (
                     <div className="p-4 bg-green-50 border border-green-200 rounded text-green-800">
                       <p className="font-medium">Application Submitted!</p>
-                      <p className="text-sm mt-1">We'll review your application and get back to you soon.</p>
+                      <p className="text-sm mt-1">
+                        We'll review your application and get back to you soon.
+                      </p>
                     </div>
                   ) : (
                     <form onSubmit={onSubmit} className="space-y-4">
                       <div>
-                        <label className="block text-sm font-medium mb-1">Full Name *</label>
+                        <label className="block text-sm font-medium mb-1">
+                          Full Name *
+                        </label>
                         <Input
                           value={name}
                           onChange={(e) => setName(e.target.value)}
@@ -270,7 +334,9 @@ export default function PublicJobPage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium mb-1">Email *</label>
+                        <label className="block text-sm font-medium mb-1">
+                          Email *
+                        </label>
                         <Input
                           type="email"
                           value={email}
@@ -280,7 +346,9 @@ export default function PublicJobPage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium mb-1">Phone</label>
+                        <label className="block text-sm font-medium mb-1">
+                          Phone
+                        </label>
                         <Input
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
@@ -288,21 +356,29 @@ export default function PublicJobPage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium mb-1">Resume/CV *</label>
+                        <label className="block text-sm font-medium mb-1">
+                          Resume/CV *
+                        </label>
                         <input
                           type="file"
-                          onChange={(e) => setResume(e.target.files?.[0] ?? null)}
+                          onChange={(e) =>
+                            setResume(e.target.files?.[0] ?? null)
+                          }
                           accept=".pdf,.doc,.docx"
                           className="w-full text-sm"
                           required
                         />
-                        <p className="text-xs text-muted-foreground mt-1">PDF, DOC, or DOCX (max 5MB)</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          PDF, DOC, or DOCX (max 5MB)
+                        </p>
                       </div>
                       <Button type="submit" className="w-full">
                         Submit Application
                       </Button>
                       {status === "error" && (
-                        <p className="text-red-600 text-sm">Failed to send. Try again later.</p>
+                        <p className="text-red-600 text-sm">
+                          Failed to send. Try again later.
+                        </p>
                       )}
                     </form>
                   )}
