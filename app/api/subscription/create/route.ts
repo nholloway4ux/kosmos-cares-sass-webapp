@@ -3,10 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/app/lib/auth";
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2025-10-29.clover",
-});
-
 const PLAN_PRICES: Record<string, string> = {
   starter: "price_1SRINS8D49oDQ7sRWCdfxwKl",
   professional: "price_1SRIO98D49oDQ7sRuoJ9Q3Ql",
@@ -15,6 +11,21 @@ const PLAN_PRICES: Record<string, string> = {
 
 export async function POST(req: Request) {
   try {
+    // Ensure Stripe secret is available at runtime before creating client
+    const stripeSecret = process.env.STRIPE_SECRET_KEY;
+    if (!stripeSecret) {
+      console.error("[subscription/create] STRIPE_SECRET_KEY missing");
+      return NextResponse.json(
+        { error: "Payment provider not configured" },
+        { status: 500 }
+      );
+    }
+
+    // Create Stripe client inside the request handler (lazy) so module init won't throw
+    const stripe = new Stripe(stripeSecret, {
+      apiVersion: "2025-10-29.clover",
+    });
+
     const auth = req.headers.get("authorization") ?? "";
     const token = auth.replace(/^Bearer\s+/i, "");
     const payload = verifyToken(token);
@@ -100,7 +111,6 @@ export async function POST(req: Request) {
     );
     return NextResponse.json({ url: checkoutSession.url });
   } catch (error: unknown) {
-    // Narrow unknown to get a useful message safely (no `any`)
     const message =
       error instanceof Error ? error.message : String(error ?? "Unknown error");
     console.error("Subscription creation error:", error);
