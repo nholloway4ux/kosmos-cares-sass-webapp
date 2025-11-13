@@ -5,10 +5,6 @@ import { verifyToken } from "@/app/lib/auth";
 
 export const runtime = "nodejs";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2025-10-29.clover",
-});
-
 function mapStatusToDb(status?: string | null) {
   if (!status) return "FREE";
   const s = status.toLowerCase();
@@ -25,6 +21,21 @@ function mapStatusToDb(status?: string | null) {
 
 export async function POST(req: Request) {
   try {
+    // Lazy-create Stripe client at runtime so module initialization doesn't require secrets
+    const stripeSecret = process.env.STRIPE_SECRET_KEY;
+    if (!stripeSecret) {
+      console.error(
+        "[subscription/complete] STRIPE_SECRET_KEY missing — cannot initialize Stripe"
+      );
+      return NextResponse.json(
+        { error: "Payment provider not configured" },
+        { status: 500 }
+      );
+    }
+    const stripe = new Stripe(stripeSecret, {
+      apiVersion: "2025-10-29.clover",
+    });
+
     const url = new URL(req.url);
     const sessionId =
       url.searchParams.get("session_id") ?? (await req.json()).session_id;
