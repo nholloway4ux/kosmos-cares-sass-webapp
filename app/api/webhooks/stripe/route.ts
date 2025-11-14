@@ -4,9 +4,16 @@ import Stripe from "stripe";
 
 export const runtime = "nodejs"; // ensure Node runtime (Prisma requires Node)
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2025-10-29.clover",
-});
+// NOTE: don't construct Stripe at module scope — that can throw during Next's build-time
+// evaluation when environment variables are not present. Create a lazy getter instead.
+let stripeClient: Stripe | null = null;
+function getStripe(): Stripe {
+  if (stripeClient) return stripeClient;
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) throw new Error("STRIPE_SECRET_KEY missing");
+  stripeClient = new Stripe(key, { apiVersion: "2025-10-29.clover" });
+  return stripeClient;
+}
 
 if (!process.env.STRIPE_WEBHOOK_SECRET) {
   console.warn(
@@ -74,6 +81,18 @@ async function findOrgIdFromCustomer(
 ) {
   // Try to read customer email from Stripe then match with organization users
   try {
+    // Ensure we have a Stripe client at runtime
+    let stripe: Stripe;
+    try {
+      stripe = getStripe();
+    } catch (err) {
+      console.warn(
+        "[stripe] findOrgIdFromCustomer: STRIPE_SECRET_KEY missing",
+        err
+      );
+      return null;
+    }
+
     let email: string | null = null;
     if (!customerId && emailFallback) {
       email = emailFallback;
@@ -113,6 +132,21 @@ async function findOrgIdFromCustomer(
 }
 
 export async function POST(req: Request) {
+  // Build-time safe: create Stripe client lazily and return 500 if missing
+  let stripe: Stripe;
+  try {
+    stripe = getStripe();
+  } catch (err) {
+    console.error(
+      "[stripe webhook] STRIPE_SECRET_KEY missing — cannot handle webhook",
+      err
+    );
+    return NextResponse.json(
+      { error: "Payment provider not configured" },
+      { status: 500 }
+    );
+  }
+
   const body = await req.text();
   const signature = (req.headers.get("stripe-signature") ||
     req.headers.get("Stripe-Signature") ||
@@ -162,6 +196,7 @@ export async function POST(req: Request) {
       const sessionObj = event.data.object as unknown;
       // Treat as Checkout.Session where possible
       let session = sessionObj as unknown as Stripe.Checkout.Session;
+
       console.log(
         "[stripe] checkout.session.completed raw session id:",
         isObject(sessionObj) &&
@@ -395,7 +430,6 @@ export async function POST(req: Request) {
           }
 
           if (!orgId) {
-            // use the new helper to extract a string id or a runtime customer object
             const maybeSubCustomer = extractCustomer(sub as unknown);
             orgId = await findOrgIdFromCustomer(
               maybeSubCustomer ?? undefined,
@@ -483,7 +517,6 @@ export async function POST(req: Request) {
         orgId = (subscription.metadata as Record<string, unknown>)
           .organizationId as string;
       } else {
-        // use the helper to extract customer id or record (no cast to Stripe.Customer)
         const maybeSubscriptionCustomer = extractCustomer(
           subscription as unknown
         );
