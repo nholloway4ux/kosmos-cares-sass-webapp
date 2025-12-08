@@ -433,7 +433,7 @@ export default function DashboardHome() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Link href="/jobs/demo-listing">
+              <Link href="/jobs/demo">
                 <Button className="w-full" variant="outline">
                   View Demo Listing
                 </Button>

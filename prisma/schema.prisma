@@ -32,38 +32,49 @@ model User {
 }
 
 model Job {
-  id            String       @id @default(uuid())
-  organizationId String
-  title         String
-  description   String       @db.Text
-  requirements  String       @db.Text
-  location      String
-  slug          String       @unique
-  status        JobStatus    @default(DRAFT)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  id              String       @id @default(uuid())
+  organizationId  String
+  title           String
+  description     String       @db.Text
+  requirements    String       @db.Text
+  location        String
+  slug            String       @unique
+  status          JobStatus    @default(DRAFT)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   // Per-job recruiter / notification email
-  recruiterEmail String?     
+  recruiterEmail  String?     
 
   // Enhanced fields for rich listing
-  salary        String?      // e.g., "$80,000 - $120,000"
-  employmentType String?     // Full-time, Part-time, Contract
-  remote        Boolean      @default(false)
-  benefits      String?      @db.Text // JSON string or comma-separated
-  responsibilities String?   @db.Text
-  qualifications String?     @db.Text
-  niceToHave    String?      @db.Text
-  aboutCompany  String?      @db.Text
-  companySize   String?      // "1-10", "11-50", "51-200", etc.
-  industry      String?      
-  founded       String?      // Year founded
-  website       String?
+  salary          String?      // e.g., "$80,000 - $120,000"
+  employmentType  String?     // Full-time, Part-time, Contract
+  remote          Boolean      @default(false)
+  benefits        String?      @db.Text // JSON string or comma-separated
+  responsibilities String?     @db.Text
+  qualifications  String?     @db.Text
+  niceToHave      String?      @db.Text
+  aboutCompany    String?      @db.Text
+  companySize     String?      // "1-10", "11-50", "51-200", etc.
+  industry        String?      
+  founded         String?      // Year founded
+  website         String?
 
+  // New fields:
+  missionValues   String?
+  expiryDate      DateTime?
+  jobSetting      String?
+  coverImageUrl   String?
+  missionImageUrl String?
+  benefitsList    Json?    // <-- for array of { heading, subheading }
+
+  // Relations
   applications  Application[]
-  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
+  @@index([status])
+  @@index([createdAt])
 }
 
 model Application {
