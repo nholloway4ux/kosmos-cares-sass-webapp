@@ -29,10 +29,10 @@ interface LocationAmenities {
   home?: Amenity[];
   education?: Amenity[];
 }
+
 function amenityLabel(item: Amenity): string {
   if (typeof item === "string") return item;
   if (!item) return "";
-  // Prefer common fields for display
   if (typeof item === "object") {
     return ((item.name as string) ||
       (item.title as string) ||

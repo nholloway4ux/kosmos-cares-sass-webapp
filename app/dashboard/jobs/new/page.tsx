@@ -12,12 +12,35 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
+type AmenityObject = {
+  name?: string;
+  description?: string;
+  image?: string;
+  title?: string;
+  label?: string;
+};
+
+type Amenity = string | (AmenityObject & Record<string, unknown>);
+
 interface LocationAmenities {
-  outdoor?: string[];
-  shopping?: string[];
-  foodDrink?: string[];
-  home?: string[];
-  education?: string[];
+  outdoor?: Amenity[];
+  shopping?: Amenity[];
+  foodDrink?: Amenity[];
+  home?: Amenity[];
+  education?: Amenity[];
+}
+
+function amenityLabel(item: Amenity): string {
+  if (typeof item === "string") return item;
+  if (!item) return "";
+  if (typeof item === "object") {
+    return ((item.name as string) ||
+      (item.title as string) ||
+      (item.label as string) ||
+      (item.description as string) ||
+      (item.image ? "Image" : "")) as string;
+  }
+  return String(item);
 }
 
 export default function NewJob() {
@@ -682,7 +705,7 @@ export default function NewJob() {
                     <div className="flex flex-wrap gap-2">
                       {amenities.outdoor.map((item, idx) => (
                         <Badge key={idx} variant="secondary">
-                          {item}
+                          {amenityLabel(item)}
                         </Badge>
                       ))}
                     </div>
@@ -710,7 +733,7 @@ export default function NewJob() {
                     <div className="flex flex-wrap gap-2">
                       {amenities.shopping.map((item, idx) => (
                         <Badge key={idx} variant="secondary">
-                          {item}
+                          {amenityLabel(item)}
                         </Badge>
                       ))}
                     </div>
@@ -738,7 +761,7 @@ export default function NewJob() {
                     <div className="flex flex-wrap gap-2">
                       {amenities.foodDrink.map((item, idx) => (
                         <Badge key={idx} variant="secondary">
-                          {item}
+                          {amenityLabel(item)}
                         </Badge>
                       ))}
                     </div>
@@ -766,7 +789,7 @@ export default function NewJob() {
                     <div className="flex flex-wrap gap-2">
                       {amenities.home.map((item, idx) => (
                         <Badge key={idx} variant="secondary">
-                          {item}
+                          {amenityLabel(item)}
                         </Badge>
                       ))}
                     </div>
@@ -800,7 +823,7 @@ export default function NewJob() {
                     <div className="flex flex-wrap gap-2">
                       {amenities.education.map((item, idx) => (
                         <Badge key={idx} variant="secondary">
-                          {item}
+                          {amenityLabel(item)}
                         </Badge>
                       ))}
                     </div>
