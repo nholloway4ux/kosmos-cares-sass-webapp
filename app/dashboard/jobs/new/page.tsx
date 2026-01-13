@@ -52,7 +52,7 @@ export default function NewJob() {
   // Basic Info
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [location, setLocation] = useState("");
+  const [locationInput, setLocationInput] = useState("");
   const [recruiterEmail, setRecruiterEmail] = useState("");
   const [status, setStatus] = useState("DRAFT");
 
@@ -76,6 +76,916 @@ export default function NewJob() {
   // Location-based amenities (fetched from API)
   const [amenities, setAmenities] = useState<LocationAmenities>({});
   const [amenitiesError, setAmenitiesError] = useState<string | null>(null);
+
+  // --- Things to Do (auto-generated) ---
+  type PlaceItem = {
+    pageid: number;
+    title: string;
+    extract?: string;
+    thumbnail?: { source: string };
+    lat?: number;
+    lon?: number;
+    distanceKm?: number;
+    categories?: string[];
+    views?: number;
+    sourceCity?: string;
+    commuteMinutes?: number;
+  };
+
+  type GeoSearchItem = {
+    pageid: number;
+    title: string;
+    lat: number;
+    lon: number;
+  };
+
+  type OverpassElement = {
+    tags?: Record<string, string>;
+    lat?: number | string;
+    lon?: number | string;
+  };
+
+  type WikiPage = {
+    pageid?: number;
+    title?: string;
+    extract?: string;
+    thumbnail?: { source?: string };
+  };
+
+  const [cityDescription, setCityDescription] = useState<string>("");
+  const [places, setPlaces] = useState<PlaceItem[]>([]);
+  const [shoppingPlaces, setShoppingPlaces] = useState<PlaceItem[]>([]);
+  const [shoppingLoading, setShoppingLoading] = useState(false);
+  const [shoppingError, setShoppingError] = useState<string | null>(null);
+  const [placesLoading, setPlacesLoading] = useState(false);
+  const [placesError, setPlacesError] = useState<string | null>(null);
+  // Debug helpers to surface raw API responses when troubleshooting
+  type GeoRawType = { display_name?: string }[] | null;
+  type GeoListRawType = { query?: { geosearch?: GeoSearchItem[] } } | null;
+  type PagesRawType = { query?: { pages?: Record<string, unknown> } } | null;
+  type FallbackRawType = { query?: { search?: { title?: string }[] } } | null;
+
+  const [debugGeoRaw, setDebugGeoRaw] = useState<GeoRawType>(null);
+  const [debugGeoListRaw, setDebugGeoListRaw] = useState<GeoListRawType>(null);
+  const [debugGeoListRawText, setDebugGeoListRawText] = useState<string | null>(
+    null
+  );
+  const [debugPagesRaw, setDebugPagesRaw] = useState<PagesRawType>(null);
+  const [debugFallbackRaw, setDebugFallbackRaw] =
+    useState<FallbackRawType>(null);
+  const [debugNearbyCities, setDebugNearbyCities] = useState<
+    { name: string; lat: number; lon: number; distanceKm: number }[] | null
+  >(null);
+  const [debugNearbyCitiesError, setDebugNearbyCitiesError] = useState<
+    string | null
+  >(null);
+  const [activeTab, setActiveTab] = useState<"outdoor" | "escapes" | "family">(
+    "outdoor"
+  );
+  // selectedPlace for modal details
+  const [selectedPlace, setSelectedPlace] = useState<PlaceItem | null>(null);
+
+  function filterPlacesForTab(p: PlaceItem, tab: string) {
+    const text = ((p.title || "") + " " + (p.extract || "")).toLowerCase();
+    const outdoorKeywords = [
+      "trail",
+      "park",
+      "hike",
+      "beach",
+      "lake",
+      "river",
+      "view",
+      "nature",
+      "waterfall",
+    ];
+    const escapesKeywords = [
+      "island",
+      "reserve",
+      "national",
+      "camp",
+      "cabin",
+      "trail",
+      "beach",
+    ];
+    const familyKeywords = [
+      "zoo",
+      "museum",
+      "playground",
+      "aquarium",
+      "family",
+      "center",
+      "centre",
+      "park",
+    ];
+
+    if (tab === "outdoor") return outdoorKeywords.some((k) => text.includes(k));
+    if (tab === "escapes") return escapesKeywords.some((k) => text.includes(k));
+    if (tab === "family") return familyKeywords.some((k) => text.includes(k));
+    return true;
+  }
+
+  function prefilterPlacesList(list: PlaceItem[], cityQ: string) {
+    if (!Array.isArray(list) || list.length === 0) return [];
+    const blacklist = [
+      "station",
+      "bus",
+      "airport",
+      "rail",
+      "junction",
+      "terminal",
+      "route",
+      "highway",
+      "road",
+      "stop",
+      "freight",
+      "subway",
+      "metro",
+      "parking",
+    ];
+    const cityNorm = (cityQ || "").toLowerCase().split(",")[0].trim();
+
+    const filtered = list.filter((p) => {
+      const t = (p.title || "").toLowerCase();
+      // drop obvious transit/utility results
+      for (const b of blacklist) {
+        if (t.includes(b)) return false;
+      }
+      // drop by category titles if present (e.g., "Railway stations in ...")
+      const cats = (p.categories || []).map((c) => String(c).toLowerCase());
+      for (const b of blacklist) {
+        if (cats.some((c) => c.includes(b))) return false;
+      }
+      // drop disambiguation and very short generic pages
+      if (t.includes("disambiguation")) return false;
+      // drop pages that are the city itself (or very similar)
+      if (cityNorm && t === cityNorm) return false;
+      if (cityNorm && t.startsWith(cityNorm + " ")) return false;
+      // prefer pages with thumbnail or extract; otherwise keep if title looks promising
+      const hasContent = Boolean(
+        p.thumbnail?.source || (p.extract && p.extract.length > 40)
+      );
+      return hasContent;
+    });
+
+    // if filtering removed everything, return the original list to avoid empty UI
+    return filtered.length > 0 ? filtered : list;
+  }
+
+  function isListOrAggregatePage(p: PlaceItem) {
+    const t = (p.title || "").toLowerCase();
+    if (!t) return false;
+    const listPatterns = [
+      "list of",
+      "lists of",
+      "category:",
+      "shopping centres in",
+      "shopping malls in",
+      "list of shopping",
+      "list of shopping centres",
+      "list of shopping malls",
+      "shopping in ",
+    ];
+    for (const pat of listPatterns) {
+      if (t.includes(pat)) return true;
+    }
+    // categories suggesting aggregate pages
+    const cats = (p.categories || []).map((c) => String(c).toLowerCase());
+    if (
+      cats.some(
+        (c) =>
+          c.includes("lists of") ||
+          (c.includes("shopping") && c.includes("list"))
+      )
+    )
+      return true;
+    return false;
+  }
+
+  // Helpers: geocode city (Nominatim) and fetch nearby Wikipedia places
+  async function geocodeCity(
+    q: string
+  ): Promise<{ lat: number; lon: number; display_name?: string } | null> {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`
+      );
+      const json = await res.json();
+      setDebugGeoRaw(json);
+      if (Array.isArray(json) && json.length > 0) {
+        return {
+          lat: Number(json[0].lat),
+          lon: Number(json[0].lon),
+          display_name: json[0].display_name,
+        };
+      }
+    } catch (e) {
+      console.error("geocode error", e);
+    }
+    return null;
+  }
+
+  function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number) {
+    const toRad = (v: number) => (v * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(bLat - aLat);
+    const dLon = toRad(bLon - aLon);
+    const lat1 = toRad(aLat);
+    const lat2 = toRad(bLat);
+    const sinDLat = Math.sin(dLat / 2);
+    const sinDLon = Math.sin(dLon / 2);
+    const a =
+      sinDLat * sinDLat + sinDLon * sinDLon * Math.cos(lat1) * Math.cos(lat2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  // Fetch nearby cities using Overpass (OpenStreetMap) within radius meters.
+  // Returns array of { name, lat, lon, distanceKm }
+  async function fetchNearbyCities(
+    lat: number,
+    lon: number,
+    radiusMeters: number,
+    maxCities = 6
+  ): Promise<{ name: string; lat: number; lon: number; distanceKm: number }[]> {
+    try {
+      const q = `[out:json];node["place"~"city|town|village"](around:${radiusMeters},${lat},${lon});out;`;
+      const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(
+        q
+      )}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      const els = Array.isArray(json?.elements) ? json.elements : [];
+      const mapped = els
+        .map((el: OverpassElement) => {
+          const name = el.tags?.name || el.tags?.["name:en"] || undefined;
+          if (!name) return null;
+          const d = haversineKm(lat, lon, Number(el.lat), Number(el.lon));
+          return {
+            name,
+            lat: Number(el.lat),
+            lon: Number(el.lon),
+            distanceKm: d,
+          };
+        })
+        .filter(Boolean) as {
+        name: string;
+        lat: number;
+        lon: number;
+        distanceKm: number;
+      }[];
+      mapped.sort((a, b) => a.distanceKm - b.distanceKm);
+      return mapped.slice(0, maxCities);
+    } catch (e) {
+      console.error("fetchNearbyCities error", e);
+      return [];
+    }
+  }
+
+  // Fetch shopping & lifestyle places within ~60-70km commute (malls, outlets, lifestyle centers)
+  async function fetchShoppingPlacesForCity(cityQ: string, maxResults = 12) {
+    setShoppingLoading(true);
+    setShoppingError(null);
+    setShoppingPlaces([]);
+    try {
+      const geo = await geocodeCity(cityQ);
+      if (!geo) {
+        setShoppingError("Could not geocode city");
+        setShoppingLoading(false);
+        return;
+      }
+
+      const commuteKm = 65; // center of 60-70km range
+      const commuteRadiusMeters = Math.round(commuteKm * 1000);
+
+      const nearbyCities = await fetchNearbyCities(
+        geo.lat,
+        geo.lon,
+        commuteRadiusMeters,
+        8
+      );
+
+      const aggregate: PlaceItem[] = [];
+      const shoppingKeywords = [
+        "mall",
+        "shopping",
+        "outlet",
+        "centre",
+        "center",
+        "plaza",
+        "retail",
+        "lifestyle",
+      ];
+
+      // include primary city as well by searching city center
+      const centers = [
+        { name: cityQ, lat: geo.lat, lon: geo.lon },
+        ...nearbyCities,
+      ];
+
+      for (const c of centers) {
+        try {
+          const gsRadius = 20000; // search larger area around city center
+          const gsUrl = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${c.lat}|${c.lon}&gsradius=${gsRadius}&gslimit=${maxResults}&format=json&origin=*`;
+          const gsRes = await fetch(gsUrl);
+          const gsJson = await gsRes.json();
+          const ncList: GeoSearchItem[] = Array.isArray(
+            gsJson?.query?.geosearch
+          )
+            ? (gsJson.query.geosearch as GeoSearchItem[])
+            : [];
+
+          // if geosearch empty, fallback to text search for shopping in that city
+          let hits: { title?: string }[] = [];
+          if (ncList.length === 0) {
+            const searchQ = `${c.name} shopping mall`;
+            const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+              searchQ
+            )}&srlimit=${maxResults}&format=json&origin=*`;
+            const searchRes = await fetch(searchUrl);
+            const searchJson = await searchRes.json();
+            hits = Array.isArray(searchJson?.query?.search)
+              ? searchJson.query.search
+              : [];
+            if (hits.length === 0) continue;
+            const titles = hits.map((h) => h.title || "").join("|");
+            const pagesUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(
+              titles
+            )}&prop=extracts|pageimages|categories&cllimit=10&exintro=1&explaintext=1&piprop=thumbnail&pithumbsize=600&format=json&origin=*`;
+            const pagesRes = await fetch(pagesUrl);
+            const pagesJson = await pagesRes.json();
+            const pages = Object.values(pagesJson?.query?.pages || {}).map(
+              (pg) => {
+                const p = pg as WikiPage & {
+                  categories?: { title?: string }[];
+                };
+                return {
+                  pageid: Number(p.pageid || 0),
+                  title: p.title || "",
+                  extract: p.extract,
+                  thumbnail: p.thumbnail
+                    ? { source: String(p.thumbnail.source) }
+                    : undefined,
+                  categories: Array.isArray(
+                    (p as WikiPage & { categories?: { title?: string }[] })
+                      .categories
+                  )
+                    ? (
+                        p as WikiPage & { categories?: { title?: string }[] }
+                      ).categories!.map((c) => String(c.title || ""))
+                    : [],
+                } as PlaceItem;
+              }
+            );
+            const filtered = pages.filter(
+              (pl) =>
+                shoppingKeywords.some(
+                  (k) =>
+                    (pl.title || "").toLowerCase().includes(k) ||
+                    (pl.categories || []).some((c) =>
+                      c.toLowerCase().includes(k)
+                    )
+                ) && !isListOrAggregatePage(pl)
+            );
+            aggregate.push(...filtered);
+            continue;
+          }
+
+          const pageids = ncList.map((p) => p.pageid).join("|");
+          const pagesUrl = `https://en.wikipedia.org/w/api.php?action=query&pageids=${pageids}&prop=extracts|pageimages|categories&cllimit=10&exintro=1&explaintext=1&piprop=thumbnail&pithumbsize=600&format=json&origin=*`;
+          const pagesRes = await fetch(pagesUrl);
+          const pagesJson = await pagesRes.json();
+          const pages = Object.values(pagesJson?.query?.pages || {}).map(
+            (pg) => {
+              const p = pg as WikiPage & { categories?: { title?: string }[] };
+              return {
+                pageid: Number(p.pageid || 0),
+                title: p.title || "",
+                extract: p.extract,
+                thumbnail: p.thumbnail
+                  ? { source: String(p.thumbnail.source) }
+                  : undefined,
+                categories: Array.isArray(
+                  (p as WikiPage & { categories?: { title?: string }[] })
+                    .categories
+                )
+                  ? (
+                      p as WikiPage & { categories?: { title?: string }[] }
+                    ).categories!.map((c) => String(c.title || ""))
+                  : [],
+              } as PlaceItem;
+            }
+          );
+
+          const merged = ncList
+            .map((g) => {
+              const found = pages.find((p) => p.pageid === g.pageid);
+              if (!found) return null;
+              const distanceKm = haversineKm(
+                geo.lat,
+                geo.lon,
+                Number(g.lat),
+                Number(g.lon)
+              );
+              return {
+                pageid: g.pageid,
+                title: g.title,
+                extract: found.extract,
+                thumbnail: found.thumbnail,
+                lat: g.lat,
+                lon: g.lon,
+                distanceKm,
+                categories: found.categories || [],
+              } as PlaceItem;
+            })
+            .filter(Boolean) as PlaceItem[];
+
+          aggregate.push(
+            ...merged.filter(
+              (m) =>
+                shoppingKeywords.some(
+                  (k) =>
+                    (m.title || "").toLowerCase().includes(k) ||
+                    (m.categories || []).some((c) =>
+                      c.toLowerCase().includes(k)
+                    )
+                ) && !isListOrAggregatePage(m)
+            )
+          );
+        } catch (e) {
+          console.error("shopping fetch error for city", c, e);
+          continue;
+        }
+      }
+
+      // annotate views and sort by popularity then distance
+      try {
+        await annotateViewsForItems(aggregate);
+      } catch (e) {
+        console.error("annotate shopping views error", e);
+      }
+
+      const dedup = new Map<number | string, PlaceItem>();
+      for (const p of aggregate) {
+        if (isListOrAggregatePage(p)) continue;
+        const key = p.pageid || p.title;
+        if (!dedup.has(key)) dedup.set(key, p);
+      }
+      const final = Array.from(dedup.values())
+        .sort(
+          (a, b) =>
+            (b.views || 0) - (a.views || 0) ||
+            (a.distanceKm || 0) - (b.distanceKm || 0)
+        )
+        .slice(0, 20);
+      setShoppingPlaces(final);
+    } catch (e) {
+      console.error("fetchShoppingPlacesForCity error", e);
+      setShoppingError(String(e));
+    } finally {
+      setShoppingLoading(false);
+    }
+  }
+
+  // Fetch pageviews for a single Wikipedia article title (last 60 days total)
+  async function fetchPageviewsForTitle(title: string) {
+    try {
+      const project = "en.wikipedia.org";
+      const access = "all-access";
+      const agent = "all-agents";
+      const end = new Date();
+      const start = new Date();
+      start.setDate(end.getDate() - 60);
+      const fmt = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
+      const article = title.replace(/ /g, "_");
+      const url = `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/${project}/${access}/${agent}/${encodeURIComponent(article)}/daily/${fmt(start)}/${fmt(end)}`;
+      const res = await fetch(url);
+      if (!res.ok) return 0;
+      const json = await res.json();
+      const items = Array.isArray(json?.items) ? json.items : [];
+      const total = items.reduce(
+        (s: number, it: { views?: number }) => s + (Number(it.views) || 0),
+        0
+      );
+      return total;
+    } catch {
+      return 0;
+    }
+  }
+
+  // Annotate a list of PlaceItems with pageview counts (limited concurrency)
+  async function annotateViewsForItems(items: PlaceItem[], concurrency = 4) {
+    const chunks: PlaceItem[][] = [];
+    for (let i = 0; i < items.length; i += concurrency) {
+      chunks.push(items.slice(i, i + concurrency));
+    }
+    for (const chunk of chunks) {
+      await Promise.all(
+        chunk.map(async (it) => {
+          try {
+            const v = await fetchPageviewsForTitle(it.title);
+            it.views = v;
+          } catch {
+            it.views = 0;
+          }
+        })
+      );
+    }
+  }
+
+  async function fetchNearbyPlacesForCity(cityQ: string, maxResults = 12) {
+    setPlacesLoading(true);
+    setPlacesError(null);
+    setPlaces([]);
+    try {
+      const geo = await geocodeCity(cityQ);
+      if (!geo) {
+        setPlacesError("Could not geocode city");
+        setPlacesLoading(false);
+        return;
+      }
+
+      // Wikipedia geosearch around the city coords (use allowed max radius 10000m)
+      const gsRadius = 10000; // Wikipedia API allows up to 10000
+      const gsUrl = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${geo.lat}|${geo.lon}&gsradius=${gsRadius}&gslimit=${maxResults}&format=json&origin=*`;
+      const gsRes = await fetch(gsUrl);
+      const gsText = await gsRes.text();
+      setDebugGeoListRawText(gsText);
+      let gsJson: GeoListRawType = null;
+      try {
+        gsJson = JSON.parse(gsText) as GeoListRawType;
+      } catch (err) {
+        console.error("Failed to parse geosearch JSON", err, gsText);
+      }
+      setDebugGeoListRaw(gsJson);
+      const geoListRaw = gsJson?.query?.geosearch;
+      const geoList: GeoSearchItem[] = Array.isArray(geoListRaw)
+        ? (geoListRaw as GeoSearchItem[])
+        : [];
+
+      if (geoList.length === 0) {
+        // fallback: perform a text search for attractions / things to do in the city
+        try {
+          const searchQ = `${cityQ} attractions`;
+          const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+            searchQ
+          )}&srlimit=${maxResults}&format=json&origin=*`;
+          const searchRes = await fetch(searchUrl);
+          const searchJson = (await searchRes.json()) as FallbackRawType;
+          setDebugFallbackRaw(searchJson);
+          const hits: { title?: string }[] = Array.isArray(
+            searchJson?.query?.search
+          )
+            ? (searchJson.query!.search as { title?: string }[])
+            : [];
+          if (hits.length === 0) {
+            setPlaces([]);
+            setPlacesLoading(false);
+            return;
+          }
+
+          const titles = hits.map((h) => h.title || "").join("|");
+          const pagesUrl2 = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(
+            titles
+          )}&prop=extracts|pageimages|categories&cllimit=10&exintro=1&explaintext=1&piprop=thumbnail&pithumbsize=600&format=json&origin=*`;
+          const pagesRes2 = await fetch(pagesUrl2);
+          const pagesJson2 = await pagesRes2.json();
+          setDebugPagesRaw(pagesJson2);
+
+          const pages = Object.values(pagesJson2?.query?.pages || {}).map(
+            (pg) => {
+              const p = pg as WikiPage & { categories?: { title?: string }[] };
+              return {
+                pageid: Number(p.pageid || 0),
+                title: p.title || "",
+                extract: p.extract,
+                thumbnail: p.thumbnail
+                  ? { source: String(p.thumbnail.source) }
+                  : undefined,
+                categories: Array.isArray(
+                  (p as WikiPage & { categories?: { title?: string }[] })
+                    .categories
+                )
+                  ? (
+                      p as WikiPage & { categories?: { title?: string }[] }
+                    ).categories!.map((c) => String(c.title || ""))
+                  : [],
+              } as PlaceItem;
+            }
+          );
+
+          const pre = prefilterPlacesList(pages as PlaceItem[], cityQ);
+          setPlaces(pre as PlaceItem[]);
+          // leave cityDescription generation below to run as normal
+        } catch (e) {
+          console.error("fallback search error", e);
+          setPlaces([]);
+          setPlacesLoading(false);
+          return;
+        }
+      }
+
+      const pageids = geoList.map((p) => p.pageid).join("|");
+      const pagesUrl = `https://en.wikipedia.org/w/api.php?action=query&pageids=${pageids}&prop=extracts|pageimages|categories&cllimit=10&exintro=1&explaintext=1&piprop=thumbnail&pithumbsize=600&format=json&origin=*`;
+      const pagesRes = await fetch(pagesUrl);
+      const pagesJson = await pagesRes.json();
+      setDebugPagesRaw(pagesJson);
+
+      const pages = Object.values(pagesJson?.query?.pages || {}).map((pg) => {
+        const p = pg as WikiPage & { categories?: { title?: string }[] };
+        return {
+          pageid: Number(p.pageid || 0),
+          title: p.title || "",
+          extract: p.extract,
+          thumbnail: p.thumbnail
+            ? { source: String(p.thumbnail.source) }
+            : undefined,
+          categories: Array.isArray(
+            (p as WikiPage & { categories?: { title?: string }[] }).categories
+          )
+            ? (
+                p as WikiPage & { categories?: { title?: string }[] }
+              ).categories!.map((c) => String(c.title || ""))
+            : [],
+        } as PlaceItem;
+      });
+
+      // Merge coords from geosearch and compute distances
+      const merged: PlaceItem[] = geoList.map((g) => {
+        const found = pages.find((p) => p.pageid === g.pageid);
+        const item: PlaceItem = {
+          pageid: g.pageid,
+          title: g.title,
+          extract: found?.extract,
+          thumbnail: found?.thumbnail,
+          lat: g.lat,
+          lon: g.lon,
+          distanceKm: haversineKm(
+            geo.lat,
+            geo.lon,
+            Number(g.lat),
+            Number(g.lon)
+          ),
+        };
+        return item;
+      });
+
+      const preMerged = prefilterPlacesList(merged, cityQ);
+
+      // Annotate primary city places with pageview counts to rank popularity
+      try {
+        await annotateViewsForItems(preMerged);
+      } catch (e) {
+        console.error("annotate preMerged views error", e);
+      }
+
+      // Include places from nearby cities within an approximate commute radius
+      // Default: ~1 hour drive at avg 80 km/h -> 80km radius
+      const commuteHours = 1;
+      const avgSpeedKmh = 80;
+      const commuteRadiusMeters = Math.round(commuteHours * avgSpeedKmh * 1000);
+
+      // find nearby cities (limit few) and fetch their nearby wiki places
+      const nearbyPlacesAggregate: PlaceItem[] = [];
+      try {
+        // Try a few radii (start with requested commute radius, then smaller)
+        const radii = [
+          commuteRadiusMeters,
+          Math.round(commuteRadiusMeters * 0.6),
+          Math.round(commuteRadiusMeters * 0.35),
+        ];
+        let nearbyCities: {
+          name: string;
+          lat: number;
+          lon: number;
+          distanceKm: number;
+        }[] = [];
+        let lastErr: unknown = null;
+        for (const r of radii) {
+          try {
+            const res = await fetchNearbyCities(geo.lat, geo.lon, r, 6);
+            if (res && res.length > 0) {
+              nearbyCities = res;
+              break;
+            }
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        if (!nearbyCities || nearbyCities.length === 0) {
+          setDebugNearbyCities([]);
+          if (lastErr) setDebugNearbyCitiesError(String(lastErr));
+        } else {
+          setDebugNearbyCities(nearbyCities);
+          setDebugNearbyCitiesError(null);
+        }
+
+        for (const nc of nearbyCities) {
+          // small limit per nearby city to keep requests reasonable
+          try {
+            const gsRadius = 10000;
+            const gsUrl = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${nc.lat}|${nc.lon}&gsradius=${gsRadius}&gslimit=8&format=json&origin=*`;
+            const gsRes = await fetch(gsUrl);
+            const gsJson = await gsRes.json();
+            const ncList: GeoSearchItem[] = Array.isArray(
+              gsJson?.query?.geosearch
+            )
+              ? (gsJson.query.geosearch as GeoSearchItem[])
+              : [];
+            if (ncList.length === 0) continue;
+
+            const pageids = ncList.map((p) => p.pageid).join("|");
+            const pagesUrl = `https://en.wikipedia.org/w/api.php?action=query&pageids=${pageids}&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail&pithumbsize=600&format=json&origin=*`;
+            const pagesRes = await fetch(pagesUrl);
+            const pagesJson = await pagesRes.json();
+            const pages = Object.values(pagesJson?.query?.pages || {}).map(
+              (pg) => {
+                const p = pg as WikiPage & {
+                  categories?: { title?: string }[];
+                };
+                return {
+                  pageid: Number(p.pageid || 0),
+                  title: p.title || "",
+                  extract: p.extract,
+                  thumbnail: p.thumbnail
+                    ? { source: String(p.thumbnail.source) }
+                    : undefined,
+                  categories: Array.isArray(
+                    (p as WikiPage & { categories?: { title?: string }[] })
+                      .categories
+                  )
+                    ? (
+                        p as WikiPage & { categories?: { title?: string }[] }
+                      ).categories!.map((c) => String(c.title || ""))
+                    : [],
+                } as PlaceItem;
+              }
+            );
+
+            const mergedNc: PlaceItem[] = ncList.map((g) => {
+              const found = pages.find((p) => p.pageid === g.pageid);
+              const distanceKm = haversineKm(
+                geo.lat,
+                geo.lon,
+                Number(g.lat),
+                Number(g.lon)
+              );
+              const commuteMinutes = Math.round(
+                (distanceKm / avgSpeedKmh) * 60
+              );
+              const item: PlaceItem = {
+                pageid: g.pageid,
+                title: g.title,
+                extract: found?.extract,
+                thumbnail: found?.thumbnail,
+                lat: g.lat,
+                lon: g.lon,
+                distanceKm,
+                // annotate with approximate commute and source city
+                commuteMinutes,
+                sourceCity: nc.name,
+              } as PlaceItem;
+              return item;
+            });
+
+            // annotate nearby-city places with pageview counts
+            try {
+              await annotateViewsForItems(mergedNc);
+            } catch (e) {
+              console.error("annotate mergedNc views error", e);
+            }
+
+            nearbyPlacesAggregate.push(...mergedNc);
+          } catch (e) {
+            console.error("nearby city wiki fetch error", e);
+            continue;
+          }
+        }
+      } catch (e) {
+        console.error("nearby cities error", e);
+        setDebugNearbyCitiesError(String(e));
+      }
+
+      // merge and dedupe by pageid/title
+      const mergedAll: PlaceItem[] = [...preMerged, ...nearbyPlacesAggregate];
+      const seen = new Map<string | number, PlaceItem>();
+      for (const p of mergedAll) {
+        const key = p.pageid || p.title || Math.random();
+        if (!seen.has(key)) seen.set(key, p);
+      }
+      const finalList = Array.from(seen.values())
+        .sort(
+          (a, b) =>
+            (b.views || 0) - (a.views || 0) ||
+            (a.distanceKm || 0) - (b.distanceKm || 0)
+        )
+        .slice(0, 20);
+      setPlaces(finalList);
+
+      // Generate a simple city description from geocode + first wiki extract (editable by user)
+      try {
+        // try search for city page on wikipedia
+        const qUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+          cityQ
+        )}&format=json&origin=*`;
+        const qRes = await fetch(qUrl);
+        const qJson = await qRes.json();
+        const first = Array.isArray(qJson?.query?.search)
+          ? (qJson.query.search[0] as { title?: string })
+          : undefined;
+        if (first && first.title) {
+          const cityPageUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro&explaintext&titles=${encodeURIComponent(
+            first.title
+          )}&format=json&origin=*`;
+          const cityRes = await fetch(cityPageUrl);
+          const cityJson = await cityRes.json();
+          const pagesObj = cityJson?.query?.pages || {};
+          const pageVals = Object.values(pagesObj) as WikiPage[];
+          const extract = pageVals?.[0]?.extract;
+          if (extract) setCityDescription(extract.slice(0, 600));
+          else
+            setCityDescription(
+              `Discover what makes ${cityQ} a great place to live and work.`
+            );
+        } else {
+          setCityDescription(
+            `Discover what makes ${cityQ} a great place to live and work.`
+          );
+        }
+      } catch (e) {
+        setCityDescription(
+          `Discover what makes ${cityQ} a great place to live and work.`
+        );
+      }
+    } catch (e) {
+      console.error("places fetch error", e);
+      setPlacesError("Failed to fetch places");
+    } finally {
+      setPlacesLoading(false);
+    }
+  }
+
+  // Trigger places fetch when locationInput changes (debounced)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (locationInput && locationInput.length > 2) {
+        const cityOnly = locationInput.split(",")[0].trim();
+        if (cityOnly) {
+          // fetch general places and shopping places in parallel
+          fetchNearbyPlacesForCity(cityOnly);
+          fetchShoppingPlacesForCity(cityOnly);
+          fetchHomesForCity(cityOnly);
+        }
+      }
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [locationInput]);
+
+  // Homes (Zillow-powered) state and fetch
+  const [homes, setHomes] = useState<
+    | (
+        | {
+            id: string;
+            title: string;
+            price?: string;
+            beds?: number;
+            baths?: number;
+            distanceMinutes?: number;
+            thumbnail?: string;
+            url?: string;
+          }
+        | undefined
+      )[]
+    | null
+  >(null);
+  const [homesLoading, setHomesLoading] = useState(false);
+  const [homesError, setHomesError] = useState<string | null>(null);
+
+  async function fetchHomesForCity(cityQ: string) {
+    setHomesLoading(true);
+    setHomesError(null);
+    setHomes(null);
+    try {
+      const res = await fetch(
+        `/api/location/homes?location=${encodeURIComponent(cityQ)}`
+      );
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        setHomesError(j?.error || "Failed to fetch homes");
+        setHomes([]);
+        setHomesLoading(false);
+        return;
+      }
+      const json = await res.json();
+      setHomes(Array.isArray(json?.listings) ? json.listings : []);
+    } catch (e) {
+      console.error("fetchHomesForCity error", e);
+      setHomesError(String(e));
+      setHomes([]);
+    } finally {
+      setHomesLoading(false);
+    }
+  }
 
   // New state
   const [missionValues, setMissionValues] = useState("");
@@ -144,13 +1054,13 @@ export default function NewJob() {
   // Debounce amenities fetch
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (location) {
-        fetchAmenities(location);
+      if (locationInput) {
+        fetchAmenities(locationInput);
       }
     }, 800);
 
     return () => clearTimeout(timer);
-  }, [location, fetchAmenities]);
+  }, [locationInput, fetchAmenities]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -168,7 +1078,7 @@ export default function NewJob() {
       const formData = new FormData();
       formData.append("title", title);
       formData.append("description", description);
-      formData.append("location", location);
+      formData.append("location", locationInput);
       formData.append("recruiterEmail", recruiterEmail);
       formData.append("status", status);
       formData.append("salary", salary || "");
@@ -262,8 +1172,8 @@ export default function NewJob() {
                     Location <span className="text-red-500">*</span>
                   </label>
                   <Input
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
+                    value={locationInput}
+                    onChange={(e) => setLocationInput(e.target.value)}
                     placeholder="e.g., San Francisco, CA"
                     required
                   />
@@ -354,6 +1264,8 @@ export default function NewJob() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Shopping & Lifestyle */}
 
           {/* Mission & Values */}
           <Card>
@@ -669,169 +1581,383 @@ export default function NewJob() {
           </Card>
 
           {/* Location Amenities (Auto-populated from API) */}
-          {Object.keys(amenities).length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>
-                  Things to Do Near {location || "Location"}
-                </CardTitle>
-                <CardDescription>
-                  Automatically populated based on the job location
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {amenitiesError && (
-                  <p className="text-sm text-yellow-600">{amenitiesError}</p>
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                Things to Do Near {locationInput || "Location"}
+              </CardTitle>
+              <CardDescription>
+                Automatically populated based on the job location
+              </CardDescription>
+            </CardHeader>
+            {/* Debug summary to confirm data presence */}
+            <div className="px-6 -mt-2">
+              <div className="text-xs text-muted-foreground">
+                Places: {places.length} {placesLoading ? "(loading...)" : ""}
+                {places.length > 0 && (
+                  <span className="ml-2">First: {places[0].title}</span>
                 )}
+              </div>
+              <div className="text-xs text-muted-foreground mt-1">
+                Geo raw:{" "}
+                {debugGeoRaw ? (debugGeoRaw[0]?.display_name ?? "ok") : "-"}
+              </div>
+              <div className="text-xs text-muted-foreground mt-1">
+                GeoSearch results:{" "}
+                {debugGeoListRaw
+                  ? (debugGeoListRaw?.query?.geosearch?.length ?? 0)
+                  : "-"}
+              </div>
+              <div className="text-xs text-muted-foreground mt-1">
+                Pages returned:{" "}
+                {debugPagesRaw
+                  ? Object.keys(debugPagesRaw?.query?.pages || {}).length
+                  : "-"}
+              </div>
+            </div>
+            <CardContent className="space-y-4">
+              {amenitiesError && (
+                <p className="text-sm text-yellow-600">{amenitiesError}</p>
+              )}
 
-                {amenities.outdoor && amenities.outdoor.length > 0 && (
-                  <div>
-                    <h3 className="font-semibold mb-2 flex items-center gap-2">
-                      <svg
-                        className="h-5 w-5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                        />
-                      </svg>
-                      Outdoor Activities
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
-                      {amenities.outdoor.map((item, idx) => (
-                        <Badge key={idx} variant="secondary">
-                          {amenityLabel(item)}
-                        </Badge>
+              {(cityDescription ||
+                (places && places.length > 0) ||
+                placesLoading ||
+                placesError) && (
+                <div className="space-y-3">
+                  <h3 className="font-semibold">
+                    About {locationInput?.split(",")[0] || "the area"}
+                  </h3>
+                  <textarea
+                    className="w-full border rounded-md p-2 bg-background min-h-[80px]"
+                    value={cityDescription}
+                    onChange={(e) => setCityDescription(e.target.value)}
+                  />
+
+                  {placesError && (
+                    <p className="text-sm text-yellow-600">{placesError}</p>
+                  )}
+
+                  {placesLoading && (
+                    <p className="text-xs text-muted-foreground">
+                      Loading nearby places...
+                    </p>
+                  )}
+
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant={activeTab === "outdoor" ? "default" : "ghost"}
+                      onClick={() => setActiveTab("outdoor")}
+                    >
+                      Outdoor
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={activeTab === "escapes" ? "default" : "ghost"}
+                      onClick={() => setActiveTab("escapes")}
+                    >
+                      Escapes
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={activeTab === "family" ? "default" : "ghost"}
+                      onClick={() => setActiveTab("family")}
+                    >
+                      Family
+                    </Button>
+                  </div>
+
+                  {places && places.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                      {places
+                        .filter((p) => filterPlacesForTab(p, activeTab))
+                        .slice(0, 12)
+                        .map((p) => (
+                          <div
+                            key={p.pageid}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setSelectedPlace(p)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") setSelectedPlace(p);
+                            }}
+                            className="block border rounded-lg overflow-hidden bg-white cursor-pointer hover:shadow"
+                          >
+                            {p.thumbnail?.source && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={p.thumbnail.source}
+                                alt={p.title}
+                                className="w-full h-36 object-cover"
+                              />
+                            )}
+                            <div className="p-3">
+                              <div className="font-semibold">{p.title}</div>
+                              {p.extract && (
+                                <div className="text-sm text-muted-foreground mt-1">
+                                  {p.extract.slice(0, 120)}
+                                  {p.extract.length > 120 ? "…" : ""}
+                                </div>
+                              )}
+                              {p.distanceKm !== undefined && (
+                                <div className="mt-2 text-xs">
+                                  <div>
+                                    Nearby cities:{" "}
+                                    {debugNearbyCities
+                                      ? debugNearbyCities.length
+                                      : "-"}
+                                    {debugNearbyCities &&
+                                      debugNearbyCities.length > 0 && (
+                                        <span className="ml-2">
+                                          First: {debugNearbyCities[0].name}
+                                        </span>
+                                      )}
+                                  </div>
+
+                                  {debugNearbyCitiesError && (
+                                    <div className="text-xs text-red-500">
+                                      Error: {debugNearbyCitiesError}
+                                    </div>
+                                  )}
+
+                                  {debugGeoListRaw && (
+                                    <details className="mb-2">
+                                      <summary className="cursor-pointer">
+                                        Show geosearch raw JSON
+                                      </summary>
+                                      <pre className="max-h-64 overflow-auto text-[11px]">
+                                        {JSON.stringify(
+                                          debugGeoListRaw,
+                                          null,
+                                          2
+                                        ).slice(0, 4000)}
+                                      </pre>
+                                    </details>
+                                  )}
+
+                                  {debugGeoListRawText && (
+                                    <details className="mb-2">
+                                      <summary className="cursor-pointer">
+                                        Show geosearch raw text
+                                      </summary>
+                                      <pre className="max-h-64 overflow-auto text-[11px]">
+                                        {debugGeoListRawText.slice(0, 4000)}
+                                      </pre>
+                                    </details>
+                                  )}
+
+                                  {debugPagesRaw && (
+                                    <details className="mb-2">
+                                      <summary className="cursor-pointer">
+                                        Show pages raw JSON
+                                      </summary>
+                                      <pre className="max-h-64 overflow-auto text-[11px]">
+                                        {JSON.stringify(
+                                          debugPagesRaw,
+                                          null,
+                                          2
+                                        ).slice(0, 4000)}
+                                      </pre>
+                                    </details>
+                                  )}
+
+                                  {debugFallbackRaw && (
+                                    <details className="mb-2">
+                                      <summary className="cursor-pointer">
+                                        Show fallback search raw JSON
+                                      </summary>
+                                      <pre className="max-h-64 overflow-auto text-[11px]">
+                                        {JSON.stringify(
+                                          debugFallbackRaw,
+                                          null,
+                                          2
+                                        ).slice(0, 4000)}
+                                      </pre>
+                                    </details>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+
+                  {selectedPlace && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center">
+                      <div
+                        className="absolute inset-0 bg-black/50"
+                        onClick={() => setSelectedPlace(null)}
+                      />
+                      <div className="bg-white rounded-lg max-w-2xl w-full z-10 p-6">
+                        <div className="flex items-start justify-between">
+                          <h3 className="text-xl font-bold">
+                            {selectedPlace.title}
+                          </h3>
+                          <Button
+                            variant="ghost"
+                            onClick={() => setSelectedPlace(null)}
+                          >
+                            Close
+                          </Button>
+                        </div>
+                        {selectedPlace.thumbnail?.source && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={selectedPlace.thumbnail.source}
+                            alt={selectedPlace.title}
+                            className="w-full h-48 object-cover mt-4 rounded"
+                          />
+                        )}
+                        {selectedPlace.extract && (
+                          <p className="mt-4 text-sm text-muted-foreground">
+                            {selectedPlace.extract}
+                          </p>
+                        )}
+                        {selectedPlace.distanceKm !== undefined && (
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            {selectedPlace.distanceKm.toFixed(1)} km away
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Shopping & Lifestyle</CardTitle>
+                  <CardDescription>
+                    Popular shopping centres and lifestyle destinations within
+                    ~60-70km
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {shoppingError && (
+                    <p className="text-sm text-yellow-600">{shoppingError}</p>
+                  )}
+
+                  {shoppingLoading && (
+                    <p className="text-xs text-muted-foreground">
+                      Loading shopping places...
+                    </p>
+                  )}
+
+                  {!shoppingLoading &&
+                    shoppingPlaces &&
+                    shoppingPlaces.length === 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        No popular shopping places found in the commute radius.
+                      </p>
+                    )}
+
+                  {shoppingPlaces && shoppingPlaces.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                      {shoppingPlaces.map((p) => (
+                        <div
+                          key={p.pageid}
+                          className="block border rounded-lg overflow-hidden bg-white"
+                        >
+                          {p.thumbnail?.source && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={p.thumbnail.source}
+                              alt={p.title}
+                              className="w-full h-36 object-cover"
+                            />
+                          )}
+                          <div className="p-3">
+                            <div className="font-semibold">{p.title}</div>
+                            {p.extract && (
+                              <div className="text-sm text-muted-foreground mt-1">
+                                {p.extract.slice(0, 120)}
+                                {p.extract.length > 120 ? "…" : ""}
+                              </div>
+                            )}
+                            {p.distanceKm !== undefined && (
+                              <div className="mt-2 text-xs text-muted-foreground">
+                                {p.distanceKm.toFixed(1)} km away
+                                {p.views !== undefined && (
+                                  <span className="ml-2">
+                                    • {p.views.toLocaleString()} views
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       ))}
                     </div>
-                  </div>
-                )}
+                  )}
+                </CardContent>
+              </Card>
+              {/* Homes near work */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Find Your New Home — Minutes From Work</CardTitle>
+                  <CardDescription>
+                    Listings powered by Zillow (server proxy). Shows nearby
+                    homes in commuting minutes from the job location.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {homesError && (
+                    <p className="text-sm text-yellow-600">{homesError}</p>
+                  )}
 
-                {amenities.shopping && amenities.shopping.length > 0 && (
-                  <div>
-                    <h3 className="font-semibold mb-2 flex items-center gap-2">
-                      <svg
-                        className="h-5 w-5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
-                        />
-                      </svg>
-                      Shopping
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
-                      {amenities.shopping.map((item, idx) => (
-                        <Badge key={idx} variant="secondary">
-                          {amenityLabel(item)}
-                        </Badge>
+                  {homesLoading && (
+                    <p className="text-xs text-muted-foreground">
+                      Loading home listings...
+                    </p>
+                  )}
+
+                  {!homesLoading && homes && homes.length === 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      No nearby home listings found for this location.
+                    </p>
+                  )}
+
+                  {homes && homes.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                      {homes.map((h) => (
+                        <a
+                          key={h?.id}
+                          href={h?.url || "#"}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block border rounded-lg overflow-hidden bg-white"
+                        >
+                          {h?.thumbnail && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={h.thumbnail}
+                              alt={h?.title}
+                              className="w-full h-36 object-cover"
+                            />
+                          )}
+                          <div className="p-3">
+                            <div className="font-semibold">{h?.title}</div>
+                            {h?.price && (
+                              <div className="text-sm text-muted-foreground mt-1">
+                                {h.price}
+                              </div>
+                            )}
+                            <div className="mt-2 text-xs text-muted-foreground">
+                              {h?.distanceMinutes !== undefined
+                                ? `${h.distanceMinutes} min commute`
+                                : "Commute estimate not available"}
+                            </div>
+                          </div>
+                        </a>
                       ))}
                     </div>
-                  </div>
-                )}
-
-                {amenities.foodDrink && amenities.foodDrink.length > 0 && (
-                  <div>
-                    <h3 className="font-semibold mb-2 flex items-center gap-2">
-                      <svg
-                        className="h-5 w-5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"
-                        />
-                      </svg>
-                      Food & Drink
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
-                      {amenities.foodDrink.map((item, idx) => (
-                        <Badge key={idx} variant="secondary">
-                          {amenityLabel(item)}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {amenities.home && amenities.home.length > 0 && (
-                  <div>
-                    <h3 className="font-semibold mb-2 flex items-center gap-2">
-                      <svg
-                        className="h-5 w-5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-                        />
-                      </svg>
-                      Home & Living
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
-                      {amenities.home.map((item, idx) => (
-                        <Badge key={idx} variant="secondary">
-                          {amenityLabel(item)}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {amenities.education && amenities.education.length > 0 && (
-                  <div>
-                    <h3 className="font-semibold mb-2 flex items-center gap-2">
-                      <svg
-                        className="h-5 w-5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 14l9-5-9-5-9 5 9 5z"
-                        />
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"
-                        />
-                      </svg>
-                      Education
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
-                      {amenities.education.map((item, idx) => (
-                        <Badge key={idx} variant="secondary">
-                          {amenityLabel(item)}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
+                  )}
+                </CardContent>
+              </Card>
+              {/* Static amenity sections removed per user request */}
+            </CardContent>
+          </Card>
 
           {/* Error Display */}
           {error && (

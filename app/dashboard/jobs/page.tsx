@@ -105,24 +105,29 @@ export default function JobsPage() {
   };
 
   return (
-    <div className="min-h-screen p-6 bg-muted">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen bg-black text-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">Job Postings</h1>
-            <p className="text-muted-foreground mt-1">
+            <h1 className="text-3xl font-extrabold tracking-tight">
+              Job Postings
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1">
               Manage and view all your job postings
             </p>
           </div>
-          <Button onClick={() => router.push("/dashboard/jobs/new")}>
+          <Button
+            className="bg-slate-800/70 border border-slate-700 text-white hover:bg-slate-700/80"
+            onClick={() => router.push("/dashboard/jobs/new")}
+          >
             Create New Job
           </Button>
         </div>
 
         {/* Filters */}
-        <Card>
-          <CardContent className="pt-6">
+        <Card className="bg-slate-900/80 border border-slate-700">
+          <CardContent className="pt-4">
             <div className="flex gap-2">
               <select
                 value={statusFilter}
@@ -130,7 +135,7 @@ export default function JobsPage() {
                   setStatusFilter(e.target.value);
                   setPage(1);
                 }}
-                className="border rounded-md p-2 bg-background"
+                className="border rounded-md p-2 bg-slate-800/60 text-white border-slate-700"
               >
                 <option value="ALL">All Status</option>
                 <option value="PUBLISHED">Published</option>
@@ -143,17 +148,17 @@ export default function JobsPage() {
 
         {/* Error Message */}
         {error && (
-          <Card className="border-red-200 bg-red-50">
-            <CardContent className="pt-6">
-              <p className="text-red-600">{error}</p>
+          <Card className="bg-red-900/80 border border-red-700 text-white">
+            <CardContent className="pt-4">
+              <p className="text-sm">{error}</p>
             </CardContent>
           </Card>
         )}
 
         {/* Jobs Table */}
-        <Card>
+        <Card className="bg-slate-900/80 border border-slate-700">
           <CardHeader>
-            <CardTitle>
+            <CardTitle className="text-white">
               {pagination ? `Jobs (${pagination.total} total)` : "Jobs"}
             </CardTitle>
           </CardHeader>
@@ -165,23 +170,35 @@ export default function JobsPage() {
                 No jobs found
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b">
-                      <th className="text-left py-3 px-4">Title</th>
-                      <th className="text-left py-3 px-4">Location</th>
-                      <th className="text-left py-3 px-4">Status</th>
-                      <th className="text-left py-3 px-4">Created</th>
-                      <th className="text-left py-3 px-4">Actions</th>
+              <div className="overflow-x-auto bg-slate-900/60 rounded-md">
+                <table className="min-w-full divide-y divide-slate-700">
+                  <thead className="bg-transparent">
+                    <tr>
+                      <th className="text-left py-3 px-4 text-sm text-muted-foreground">
+                        Title
+                      </th>
+                      <th className="text-left py-3 px-4 text-sm text-muted-foreground">
+                        Location
+                      </th>
+                      <th className="text-left py-3 px-4 text-sm text-muted-foreground">
+                        Status
+                      </th>
+                      <th className="text-left py-3 px-4 text-sm text-muted-foreground">
+                        Created
+                      </th>
+                      <th className="text-left py-3 px-4 text-sm text-muted-foreground">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-slate-700">
                     {jobs.map((job) => (
-                      <tr key={job.id} className="border-b hover:bg-muted/50">
-                        <td className="py-3 px-4 font-medium">{job.title}</td>
-                        <td className="py-3 px-4">{job.location}</td>
-                        <td className="py-3 px-4">
+                      <tr key={job.id} className="hover:bg-slate-800/50">
+                        <td className="py-3 px-4 font-medium text-white">
+                          {job.title}
+                        </td>
+                        <td className="py-3 px-4 text-white">{job.location}</td>
+                        <td className="py-3 px-4 text-white">
                           <Badge className={getStatusColor(job.status)}>
                             {job.status}
                           </Badge>
@@ -193,6 +210,7 @@ export default function JobsPage() {
                           <Button
                             size="sm"
                             variant="outline"
+                            className="bg-slate-800/60 border border-slate-700 text-white"
                             onClick={() =>
                               router.push(`/dashboard/jobs/${job.id}/edit`)
                             }
@@ -206,6 +224,7 @@ export default function JobsPage() {
                               <Button
                                 size="sm"
                                 variant="outline"
+                                className="bg-slate-800/60 border border-slate-700 text-white"
                                 onClick={() =>
                                   window.open(`/jobs/${job.slug}`, "_blank")
                                 }
@@ -218,6 +237,7 @@ export default function JobsPage() {
                               <Button
                                 size="sm"
                                 variant="outline"
+                                className="bg-slate-800/60 border border-slate-700 text-white"
                                 onClick={() =>
                                   window.open(`/jobs/${job.slug}`, "_blank")
                                 }
@@ -228,6 +248,7 @@ export default function JobsPage() {
                               <Button
                                 size="sm"
                                 variant="outline"
+                                className="bg-slate-800/60 border border-slate-700 text-white"
                                 onClick={async () => {
                                   try {
                                     const url = `${window.location.origin}/jobs/${job.slug}`;
@@ -236,16 +257,12 @@ export default function JobsPage() {
                                       navigator.clipboard.writeText
                                     ) {
                                       await navigator.clipboard.writeText(url);
-                                      // lightweight feedback
                                       window.alert("Link copied to clipboard");
                                     } else {
-                                      // fallback: prompt with the url, user can copy
-
                                       window.prompt("Copy link:", url);
                                     }
                                   } catch (err) {
                                     console.error("Copy failed:", err);
-
                                     window.prompt(
                                       "Copy link (fallback):",
                                       `${window.location.origin}/jobs/${job.slug}`
@@ -257,10 +274,10 @@ export default function JobsPage() {
                               </Button>
                             </>
                           ) : (
-                            // For other statuses show View but open in new tab (optional)
                             <Button
                               size="sm"
                               variant="outline"
+                              className="bg-slate-800/60 border border-slate-700 text-white"
                               onClick={() =>
                                 window.open(`/jobs/${job.slug}`, "_blank")
                               }
@@ -272,6 +289,7 @@ export default function JobsPage() {
                           <Button
                             size="sm"
                             variant="destructive"
+                            className="bg-destructive text-destructive-foreground"
                             onClick={() => setDeleteConfirm(job.id)}
                           >
                             Delete

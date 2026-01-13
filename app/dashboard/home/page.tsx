@@ -203,8 +203,8 @@ export default function DashboardHome() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-muted">
-        <Card className="w-full max-w-md">
+      <div className="min-h-screen flex items-center justify-center bg-black text-white">
+        <Card className="w-full max-w-md bg-slate-900/80 border border-slate-700 text-white">
           <CardContent className="pt-6">
             <div className="flex items-center justify-center gap-2">
               <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
@@ -233,8 +233,11 @@ export default function DashboardHome() {
 
   if (error || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-muted p-4">
-        <Alert variant="destructive" className="max-w-md">
+      <div className="min-h-screen flex items-center justify-center bg-black text-white p-4">
+        <Alert
+          variant="destructive"
+          className="max-w-md bg-red-900/80 border border-red-700 text-white"
+        >
           <AlertTitle>Error</AlertTitle>
           <AlertDescription>
             {error || "Failed to load user data"}
@@ -248,16 +251,26 @@ export default function DashboardHome() {
   const isExpired = user.subscriptionStatus === "EXPIRED";
   const canCreateJobs = user.role === "ADMIN" || user.role === "EDITOR";
 
+  const cardClass =
+    "bg-gradient-to-br from-slate-900/80 to-slate-800/60 border border-slate-700 text-white rounded-xl shadow-sm";
+
   return (
-    <div className="min-h-screen bg-muted">
+    <div className="min-h-screen bg-black text-white">
       {/* Header */}
-      <div className="border-b bg-background">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div className="bg-black/90 border-b border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold">Dashboard</h1>
+              <h1 className="text-3xl font-extrabold tracking-tight">
+                Dashboard
+              </h1>
               <p className="text-sm text-muted-foreground mt-1">
-                Welcome back, {user.email}
+                Welcome back, <span className="font-medium">{user.email}</span>
+                {user.organizationName ? (
+                  <span className="text-xs text-muted-foreground ml-3">
+                    • {user.organizationName}
+                  </span>
+                ) : null}
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -277,10 +290,13 @@ export default function DashboardHome() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         {/* Subscription Warnings */}
         {isExpired && (
-          <Alert variant="destructive" className="mb-6">
+          <Alert
+            variant="destructive"
+            className="mb-6 bg-red-900/80 border border-red-700 text-white"
+          >
             <AlertTitle>Subscription Expired</AlertTitle>
             <AlertDescription>
               Your subscription has expired. Please renew to continue publishing
@@ -296,7 +312,10 @@ export default function DashboardHome() {
         )}
 
         {isFreeUser && (
-          <Alert variant="warning" className="mb-6">
+          <Alert
+            variant="warning"
+            className="mb-6 bg-yellow-900/80 border border-yellow-700 text-white"
+          >
             <AlertTitle>Free Plan</AlertTitle>
             <AlertDescription>
               You&apos;re on the free plan. Upgrade to publish jobs and unlock
@@ -312,40 +331,91 @@ export default function DashboardHome() {
         )}
 
         {/* Stats Grid */}
-        <div className="grid gap-4 md:grid-cols-3 mb-8">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardDescription>Total Jobs</CardDescription>
-              <CardTitle className="text-4xl">{jobStats.total}</CardTitle>
+        <div className="grid gap-6 md:grid-cols-3 mb-8">
+          <Card className={cardClass}>
+            <CardHeader className="pb-4">
+              <CardDescription className="flex items-center gap-2">
+                <span className="inline-flex items-center justify-center h-8 w-8 rounded-md bg-slate-800/60">
+                  <svg
+                    className="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7"
+                    />
+                  </svg>
+                </span>
+                Total Jobs
+              </CardDescription>
+              <CardTitle className="text-4xl mt-2">{jobStats.total}</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 All jobs in your organization
               </p>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardDescription>Published</CardDescription>
-              <CardTitle className="text-4xl text-green-600">
+          <Card className={cardClass}>
+            <CardHeader className="pb-4">
+              <CardDescription className="flex items-center gap-2">
+                <span className="inline-flex items-center justify-center h-8 w-8 rounded-md bg-slate-800/60">
+                  <svg
+                    className="h-4 w-4 text-green-500"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                </span>
+                Published
+              </CardDescription>
+              <CardTitle className="text-4xl text-green-400 mt-2">
                 {jobStats.published}
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-muted-foreground">Live on job board</p>
+              <p className="text-sm text-muted-foreground">Live on job board</p>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardDescription>Drafts</CardDescription>
-              <CardTitle className="text-4xl text-yellow-600">
+          <Card className={cardClass}>
+            <CardHeader className="pb-4">
+              <CardDescription className="flex items-center gap-2">
+                <span className="inline-flex items-center justify-center h-8 w-8 rounded-md bg-slate-800/60">
+                  <svg
+                    className="h-4 w-4 text-yellow-400"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 8v4l3 3"
+                    />
+                  </svg>
+                </span>
+                Drafts
+              </CardDescription>
+              <CardTitle className="text-4xl text-yellow-400 mt-2">
                 {jobStats.draft}
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Pending review or edits
               </p>
             </CardContent>
@@ -355,7 +425,7 @@ export default function DashboardHome() {
         {/* Quick Actions */}
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {/* Manage Jobs Card */}
-          <Card>
+          <Card className={cardClass}>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <svg
@@ -375,9 +445,13 @@ export default function DashboardHome() {
               </CardTitle>
               <CardDescription>View and edit your job postings</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-3">
               <Link href="/dashboard/jobs">
-                <Button className="w-full" variant="default">
+                <Button
+                  className="w-full text-sm bg-slate-800/70 border border-slate-700 text-white hover:bg-slate-700/80"
+                  variant="outline"
+                  size="sm"
+                >
                   View All Jobs
                 </Button>
               </Link>
@@ -389,14 +463,23 @@ export default function DashboardHome() {
                       : "/dashboard/jobs/new"
                   }
                 >
-                  <Button className="w-full" variant="secondary">
+                  <Button
+                    className="w-full text-sm bg-slate-800/70 border border-slate-700 text-white hover:bg-slate-700/80"
+                    variant="secondary"
+                    size="sm"
+                  >
                     {isFreeUser || isExpired
                       ? "Create Demo Job (Free)"
                       : "Create New Job"}
                   </Button>
                 </Link>
               ) : (
-                <Button className="w-full" variant="secondary" disabled>
+                <Button
+                  className="w-full text-sm bg-slate-800/50 border border-slate-700 text-white"
+                  variant="secondary"
+                  size="sm"
+                  disabled
+                >
                   Create Job (Admin/Editor only)
                 </Button>
               )}
@@ -404,7 +487,7 @@ export default function DashboardHome() {
           </Card>
 
           {/* View Public Listing */}
-          <Card>
+          <Card className={cardClass}>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <svg
@@ -434,7 +517,11 @@ export default function DashboardHome() {
             </CardHeader>
             <CardContent>
               <Link href="/jobs/demo">
-                <Button className="w-full" variant="outline">
+                <Button
+                  className="w-full text-sm bg-slate-800/70 border border-slate-700 text-white hover:bg-slate-700/80"
+                  variant="outline"
+                  size="sm"
+                >
                   View Demo Listing
                 </Button>
               </Link>
@@ -442,7 +529,7 @@ export default function DashboardHome() {
           </Card>
 
           {/* Subscription Card */}
-          <Card>
+          <Card className={cardClass}>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <svg
@@ -464,7 +551,7 @@ export default function DashboardHome() {
                 Manage your billing and subscription
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-3">
               {user.role === "ADMIN" ? (
                 <>
                   <div className="text-sm space-y-1 mb-3">
@@ -487,8 +574,9 @@ export default function DashboardHome() {
                   </div>
                   <Link href="/onboarding/subscription">
                     <Button
-                      className="w-full"
-                      variant={isFreeUser ? "default" : "outline"}
+                      className="w-full text-sm bg-slate-800/70 border border-slate-700 text-white hover:bg-slate-700/80"
+                      variant={isFreeUser ? "secondary" : "outline"}
+                      size="sm"
                     >
                       {isFreeUser ? "Upgrade Plan" : "Manage Subscription"}
                     </Button>
@@ -504,7 +592,7 @@ export default function DashboardHome() {
 
           {/* Role-specific features */}
           {user.role === "ADMIN" && (
-            <Card>
+            <Card className={cardClass}>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <svg
@@ -531,7 +619,12 @@ export default function DashboardHome() {
                 <CardDescription>Organization configuration</CardDescription>
               </CardHeader>
               <CardContent>
-                <Button className="w-full" variant="outline" disabled>
+                <Button
+                  className="w-full text-sm bg-slate-800/50 border border-slate-700 text-white"
+                  variant="outline"
+                  size="sm"
+                  disabled
+                >
                   Settings (Coming Soon)
                 </Button>
               </CardContent>
@@ -540,7 +633,7 @@ export default function DashboardHome() {
 
           {/* Applications Card */}
           {user.role === "ADMIN" && (
-            <Card>
+            <Card className={cardClass}>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <svg
@@ -562,7 +655,11 @@ export default function DashboardHome() {
               </CardHeader>
               <CardContent>
                 <Link href="/dashboard/team">
-                  <Button className="w-full" variant="default">
+                  <Button
+                    className="w-full text-sm bg-slate-800/70 border border-slate-700 text-white hover:bg-slate-700/80"
+                    variant="outline"
+                    size="sm"
+                  >
                     View Team
                   </Button>
                 </Link>
@@ -570,7 +667,7 @@ export default function DashboardHome() {
             </Card>
           )}
           {/* Help & Support */}
-          <Card>
+          <Card className={cardClass}>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <svg
@@ -591,7 +688,12 @@ export default function DashboardHome() {
               <CardDescription>Get help and documentation</CardDescription>
             </CardHeader>
             <CardContent>
-              <Button className="w-full" variant="outline" disabled>
+              <Button
+                className="w-full text-sm bg-slate-800/50 border border-slate-700 text-white"
+                variant="outline"
+                size="sm"
+                disabled
+              >
                 Documentation (Coming Soon)
               </Button>
             </CardContent>
@@ -599,7 +701,7 @@ export default function DashboardHome() {
         </div>
 
         {/* Role Permissions Info */}
-        <Card className="mt-8">
+        <Card className="mt-8 bg-slate-900/80 border border-slate-700 text-white">
           <CardHeader>
             <CardTitle>Your Permissions</CardTitle>
             <CardDescription>
